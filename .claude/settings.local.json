@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(npx prisma:*)",
+      "Bash(del:*)",
+      "Bash(cmd.exe:*)",
+      "Bash(*)",
+      "Read(*)",
+      "Write(*)",
+      "Edit(*)",
+      "Glob(*)",
+      "Grep(*)",
+      "Task(*)",
+      "TaskCreate(*)",
+      "TaskList(*)",
+      "TaskOutput(*)",
+      "EnterPlanMode(*)",
+      "ExitPlanMode(*)"
+    ],
+    "deny": []
+  }
+}

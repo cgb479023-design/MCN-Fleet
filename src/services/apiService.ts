@@ -1,0 +1,44 @@
+export class ApiService {
+  /**
+   * Core request wrapper handling fetch and global error broadcasting.
+   */
+  static async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    try {
+      const response = await fetch(endpoint, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || `HTTP Error: ${response.status}`);
+      }
+
+      return data as T;
+    } catch (error: any) {
+      console.error(`[Neural Engine] API Error at ${endpoint}:`, error);
+      // Global Error Notification: Broadcast to the Nervous System UI
+      window.dispatchEvent(new CustomEvent('neural-engine-error', { 
+        detail: { message: error.message, endpoint } 
+      }));
+      throw error;
+    }
+  }
+
+  static async post<T>(endpoint: string, body: any): Promise<T> {
+    return this.request<T>(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  static async get<T>(endpoint: string): Promise<T> {
+    return this.request<T>(endpoint, {
+      method: 'GET',
+    });
+  }
+}

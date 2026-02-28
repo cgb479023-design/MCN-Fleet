@@ -1,0 +1,54 @@
+datasource db {
+  provider = "sqlite"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Channel {
+  id                   String      @id @default(cuid())
+  name                 String
+  niche                String
+  uploadFrequencyHours Int
+  lastUploadTime       DateTime?
+  status               String
+  survivalTier         String?
+  parentId             String?
+  birthTime            DateTime?
+  geneticSoul          String?
+  lifecycleState       String?
+
+  wallet      Wallet?
+  viralGenes  ViralGene[]
+  assetUsages AssetUsage[]
+}
+
+model Wallet {
+  channelId  String   @id @unique
+  privateKey String
+  address    String
+  balance    String
+  channel    Channel  @relation(fields: [channelId], references: [id])
+}
+
+model ViralGene {
+  id              String   @id @default(cuid())
+  sourceChannelId String
+  apv             Float
+  keywords        String // Stored as JSON string
+  promptStructure String
+  timestamp       DateTime
+  channel         Channel  @relation(fields: [sourceChannelId], references: [id])
+
+  @@map("viral_genes")
+}
+
+model AssetUsage {
+  filename  String   @id
+  timestamp DateTime
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id])
+
+  @@map("asset_usage")
+}

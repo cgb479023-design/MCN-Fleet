@@ -1,0 +1,11 @@
+# Lessons Learned
+
+## Rules
+- Capture every user correction as a prevention rule.
+- Prefer root-cause fixes over temporary patches.
+- Verify before marking done (tests, logs, behavior checks).
+- Keep changes minimal and targeted.
+- For non-trivial changes, consider and prefer the elegant simple design.
+
+## Entries
+- 2026-02-28: Initialized lessons ledger.

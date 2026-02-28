@@ -1,0 +1,13 @@
+[
+  {
+    "id": "KAREN_AI",
+    "name": "KarenVsAI",
+    "url": "https://www.youtube.com/@KarenVsAI",
+    "niche": "AI Interaction & Digital Life",
+    "uploadFrequencyHours": 12,
+    "status": "active",
+    "tier": "NORMAL",
+    "survivalTier": "NORMAL",
+    "lifecycleState": "THINK"
+  }
+]

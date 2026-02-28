@@ -1,0 +1,11 @@
+{
+    "typescript.tsserver.web.projectWideIntellisense.suppressSemanticErrors": true,
+    "typescript.inlayHints.propertyDeclarationTypes.enabled": true,
+    "typescript.inlayHints.parameterTypes.enabled": true,
+    "claudeCode.allowDangerouslySkipPermissions": true,
+    "antigravity-plus.autoApprove.enabled": true,
+    "tfa.system.autoAccept": true,
+    "tfa.dashboard.includeSecondaryModels": true,
+    "workbench.secondarySideBar.defaultVisibility": "visible",
+    "claudeCode.preferredLocation": "sidebar"
+}

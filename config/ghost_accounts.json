@@ -1,0 +1,32 @@
+[
+  {
+    "profileId": "GHOST_01",
+    "email": "hvanessaoarsonma333@gmail.com",
+    "password": "chihaoNb83",
+    "totpSecret": "6l7ufjmyf6lms5lawen6yfvtnk4q6zdo"
+  },
+  {
+    "profileId": "GHOST_02",
+    "email": "hhrimmon@gmail.com",
+    "password": "chihaoNb83",
+    "totpSecret": "wal5ndkmpwzd3x3nq75zx46nzn4gcuul"
+  },
+  {
+    "profileId": "GHOST_03",
+    "email": "richardzh25@gmail.com",
+    "password": "Zhang1985!",
+    "totpSecret": "po6bnsqkc6dtxm42z2qv2zoowm2t4rad"
+  },
+  {
+    "profileId": "GHOST_04",
+    "email": "bat08738@gmail.com",
+    "password": "Bob199268@",
+    "totpSecret": "4icsvgqhpaq4qdvkh747rsmhzxclhzat"
+  },
+  {
+    "profileId": "GHOST_05",
+    "email": "cgb479023@gmail.com",
+    "password": "Bob19921",
+    "totpSecret": "bd3wkooqwbaec4j4h4ah6a6apydq7be4"
+  }
+]
