@@ -1,0 +1,32 @@
+{
+  "timestamp": "2026-04-11T06:48:08.459Z",
+  "channelId": "UCaVJw-mQc51X8WWssI1vjbg",
+  "results": [
+    {
+      "status": "PASS",
+      "msg": "浏览器启动 + Cookies 注入",
+      "time": "2026-04-11T06:47:36.228Z"
+    },
+    {
+      "status": "PASS",
+      "msg": "无警告页面",
+      "time": "2026-04-11T06:47:47.393Z"
+    },
+    {
+      "status": "PASS",
+      "msg": "频道 ID: UCaVJw-mQc51X8WWssI1vjbg",
+      "time": "2026-04-11T06:47:55.261Z"
+    },
+    {
+      "status": "PASS",
+      "msg": "上传对话框完整显示",
+      "time": "2026-04-11T06:48:08.458Z"
+    }
+  ],
+  "userHelpNeeded": false,
+  "summary": {
+    "pass": 4,
+    "warn": 0,
+    "fail": 0
+  }
+}

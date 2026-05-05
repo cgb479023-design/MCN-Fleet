@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import path from 'path';
+import fs from 'fs';
 
 /**
  * 物理授权脚本：启动有头浏览器供用户手动登录 Google/YouTube。
@@ -12,13 +13,15 @@ import path from 'path';
 async function loginKaren() {
     const profileId = 'KAREN_AI';
     const userDataDir = path.join(process.cwd(), '.playwright-fleet', `profile_${profileId}`);
+    const EDGE_PATH = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 
     console.log('========================================');
     console.log('🔑 KAREN_AI 物理授权启动');
     console.log(`📂 Profile 目录: ${userDataDir}`);
+    console.log(`🌐 浏览器: Microsoft Edge`);
     console.log('========================================');
     console.log('');
-    console.log('即将打开 Chrome 浏览器窗口...');
+    console.log('即将打开 Edge 浏览器窗口...');
     console.log('请在浏览器中完成以下操作：');
     console.log('  1. 登录您的 Google 账号');
     console.log('  2. 访问 https://studio.youtube.com/ 确认已登录');
@@ -27,8 +30,9 @@ async function loginKaren() {
 
     const context = await chromium.launchPersistentContext(userDataDir, {
         headless: false, // 有头模式 - 用户可见
+        executablePath: fs.existsSync(EDGE_PATH) ? EDGE_PATH : undefined,
         viewport: { width: 1280, height: 800 },
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0',
         args: [
             '--disable-blink-features=AutomationControlled',
             '--no-sandbox',
@@ -37,7 +41,7 @@ async function loginKaren() {
     });
 
     const page = await context.newPage();
-    await page.goto('https://accounts.google.com/signin', { waitUntil: 'networkidle' });
+    await page.goto('https://studio.youtube.com/', { waitUntil: 'networkidle' });
 
     console.log('✅ 浏览器已打开，请手动登录 Google 账号。');
     console.log('⏳ 等待您关闭浏览器...');

@@ -19,6 +19,37 @@ export default defineConfig(({mode}) => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
+      watch: {
+        ignored: [
+          '**/.runtime/**',
+          '**/test-results/**',
+          '**/playwright-report/**',
+          '**/.playwright-fleet/**',
+          '**/workspace/videos/**',
+          '**/platform.db*',
+        ],
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) {
+              return undefined;
+            }
+
+            if (id.includes('react-dom') || id.includes(`${path.sep}react${path.sep}`)) {
+              return 'react-vendor';
+            }
+
+            if (id.includes('lucide-react')) {
+              return 'icons';
+            }
+
+            return undefined;
+          },
+        },
+      },
     },
   };
 });

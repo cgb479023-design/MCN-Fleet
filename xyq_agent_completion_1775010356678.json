@@ -1,0 +1,209 @@
+{
+  "events": [
+    {
+      "t": "2026-04-01T02:26:30.202Z",
+      "label": "10s",
+      "screenshot": "G:\\MCN Fleet\\xyq_completion_debug\\10s.png",
+      "snap": {
+        "url": "https://xyq.jianying.com/home?tab_name=integrated-agent&thread_id=a78185d8-a5c1-4527-8b24-b52bd2e2637e&source=home_prompt&entrance_from=home",
+        "body": "短剧 Agent 重磅上线，全面接入 Seedance2.0，多剧集一键直出，更聪明、更懂戏、效果更惊艳！立即体验\n1163\n会员\n新对话\n资产库\n历史记录\n全部\n今天\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n未来机械鲨破霓虹海\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n昨天\n时间相关疑问\n全能创作Agent\n未来机械鲨科普\n全能创作Agent\n更早\nANTIGRAVITY科幻电影分镜\n全能创作Agent\n狗变史前怪物动画\n沉浸式短片\n武士与守卫战斗\n沉浸式短片\n赛博恐龙跃出超市\n沉浸式短片\nAI骷髅狗绑架事件\n全能创作Agent\n女子洗车遇闹剧\n沉浸式短片\n邵氏武侠对决\n马神史诗奇幻视频\n赛博朋克末日觉醒视频\n马年书法祝福视频\n沉浸式短片\n美女跳青绿古典舞\n沉浸式短片\n?????????????????????????? 9:16 ????? 5 ? 10 ????????????????Wait! A futuristic mechanical shark breaching through a neon cyber-ocean.\n2026/4/1 10:26:26\n这是一个图片创作任务，我先学习相关技能再进行后续任务。\n\n工具调用\n1 项已完成\n技能学习\n正在加载技能: 图片生成\n\n\n\n\n自动",
+        "videos": [],
+        "actionButtons": [],
+        "allButtons": [
+          {
+            "i": 0,
+            "text": "",
+            "cls": "nestAgentBannerClose-pOvaee"
+          },
+          {
+            "i": 1,
+            "text": "",
+            "cls": "historyToggleBtn-T37qBc"
+          },
+          {
+            "i": 2,
+            "text": "1163",
+            "cls": "pointsBadgeButton-q6uUWc pointsComboButton-h4Hybk"
+          },
+          {
+            "i": 3,
+            "text": "会员",
+            "cls": "subscriptionComboButton-IHEiAj"
+          },
+          {
+            "i": 4,
+            "text": "",
+            "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+          },
+          {
+            "i": 5,
+            "text": "",
+            "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+          },
+          {
+            "i": 6,
+            "text": "",
+            "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square userButton-IWozHg "
+          },
+          {
+            "i": 7,
+            "text": "新对话",
+            "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square newChatBtn-OHMqsd"
+          },
+          {
+            "i": 8,
+            "text": "资产库",
+            "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square assetLibraryBtn-Mro36L"
+          },
+          {
+            "i": 9,
+            "text": "",
+            "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square lv-btn-icon-only shareBtn-lujuSm "
+          },
+          {
+            "i": 10,
+            "text": "工具调用1 项已完成",
+            "cls": "groupHeader-MeiSIn"
+          },
+          {
+            "i": 11,
+            "text": "",
+            "cls": "lv-btn lv-btn-primary lv-btn-size-default lv-btn-shape-square sendMessageTool-YaGnl3 "
+          }
+        ]
+      }
+    }
+  ],
+  "mediaRequests": [
+    {
+      "t": "2026-04-01T02:26:15.811Z",
+      "method": "GET",
+      "url": "https://lf-xiaoyunque.jianying.com/obj/pippit-app-buz/xiaoyunque_web/pippit-loading.mp4"
+    },
+    {
+      "t": "2026-04-01T02:26:16.787Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=Ej4RkHyjDNAbapeSuOr37revNlylNBSj9eToWPWWHNFfaXzb2zPM0NoeGPol406iBRB9FH17MVUnbDxc8121M29kqmkfuktjTsInI0vo0qN1T0JsLqRTCzsiCJGaWRTq8%2FK6JAXI1U%2FP2jn-kHrwUB-7y%2FPxsmUpQZNSdB4GE9zggMG9Bqq2uNtdiwenUIdv"
+    },
+    {
+      "t": "2026-04-01T02:26:16.902Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=dv0RDwUEdoQRKpeSmcaa7cc34zLlrTujneToWxUAt3tDP7UbotPN0ENtrNx%2F4zgiMWpnFe3H8VUzbxxaYZgl22rkLmkvSFhf00A5I08LZqwZGMksgHRkCLsN7JGc85sq8QoyJA6IXU%2FcInd-wqaTUpl7e%2FTr4Y0pQ3PSdQ4Gi9zXgFG9MrF2uNbDTXzuR52RuE%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:16.902Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=Qv4VheUJYqAcCpeSYKa-7ae36UylrBSjIFTQWPWAHNzDa1tb2TNB0TqeJPoAsMyiBmBcFe3H%2FVWlbDjcY3%2FfM%2FrkKmkkS%2FzfzsICI00LMqqITMJsDqR0Cz0N9JGOWRGqY%2FKjJI66XU8PIjn-hNahUp577%2FPn4m0pQ3PbdQWaO9Fg60T9PrF%2FuxSDNXznQQIR2j%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:16.995Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=xjsnkeXjQx8fCplGmOr17ca3mULMrTWjnPi2WNRWHNzfaXUbdtNB0x5taxEMszgiFRpcF9VHMVATbExPmZ2KZ2npompvSTU6z0A5I80L8qw1GzksgrRiCu0iHJaaWRGq8AoRJ1XIXU%2Fc2fx-iNrwUdlH7%2FPnsQtp%2F1NSdQUaP9FX6049MqF%2FuPGdTwFbQQ9-If%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.018Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=OJU5g7yEEo5VPplGmOr17nCv2Uo%2FrBWjIeToWxUWC3efPHUbxGNq0OneGNLMsFyiMWpnF917%2FVA%2FYEnOuZgJg%2FnkKmpfSQs60sA5I8mo2qw1GMvsLNfsCz0NyJaP8RsqYAKbJlvI1U8cIfd-iqrwUp-HS%2FPx4mzpQ1NbdQ4Gi9z6gF49FNqouPSdTwFFRQIRMj%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.019Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=EvUfhtXidp%2FRCpAtmcal7re3JlnMNTWjIaiOWNWWtNzDP1UboGPq0a9tnOLl4MyiFWB5FH17ZVWjYdjauZ0OZ%2FrpLmpfSwzjs4A5IgvohqwZGzvsgHRiCusN7JGPWb4qm5KbJAfIWU%2FP2nn-hrriUp5Hy%2FTr4OUp%2FZPjdQ4ai9FXg049FqF2uNSdPXtq6j%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.019Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/common/sync_asset_to_everphoto?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=EfU5gzWLxqA5Ppetucr17aavCFnANTujVeTdWPUACNFDP10bxTNB09BebNE%2FsFyiMmpcF91H8VU9bDVPm1MsgMnkomkvu2GjsUA9Igvo2qN1TFisLNRhCu0i7JGa8R4qY%2Fo6JIv6WU8aIVx-iqaiUQ-7t%2FTnsQzpOZPjdBWaN9FggMs9BrFxuxGdiwzO0tCy"
+    },
+    {
+      "t": "2026-04-01T02:26:17.399Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/oY00ACNxpBenjqz6ZioHfTQYHAOxVz0grZghsN~tplv-noop.image?dy_q=1775009040&l=20260401100042E6B8ECC736484739C56E&x-expires=1790561050&x-signature=x%2Fy8IBaQ4PvomLzvNb9KnkbmM4M%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.400Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/osBTZAT6zQfdGZDgvbHzcwgHNwfGxVIBCA4psY~tplv-noop.image?dy_q=1775008777&l=202604010957199C2CE879D14409BB2B99&x-expires=1790560782&x-signature=UKHiVTVmukKbLbkzV7dGYKRc4cU%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.400Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/ooAl60jAvMssjUesdaIAWpJhLdQKQthMpH5El4~tplv-noop.image?dy_q=1775007325&l=20260401093202F33B7CB02747AABEC6D0&x-expires=1790559330&x-signature=28R2C7FBYqSNMX3DpUP2TPVsjJ8%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.401Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/o4dj0AIvpA4YQPJcEpLjAOIMnheLs5NsRyjVqw~tplv-noop.image?dy_q=1775006908&l=20260401092506F86B4CEFB1D93C5392A0&x-expires=1790558918&x-signature=EA7PlDF3L9rMSKmKG7H3CQBozpM%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.401Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/oktgBziCmsHQnMeqvusLsfxBDesjdE1Y0LrCeO~tplv-noop.image?dy_q=1774976399&l=20260401005533A9811ADFF50075484EC2&x-expires=1790528404&x-signature=lqMaKn%2BnEGgvFhvlnEf47Z8jJL4%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.411Z",
+      "method": "GET",
+      "url": "https://p11-sign.douyinpic.com/everphoto-jianying-assets/oMyb2Ii8aPEobjTLtzQEQ6G92viIivxEBAziI~tplv-noop.image?dy_q=1773586626&l=20260315225401B63FA7284DF1C8473B48&x-expires=1789138636&x-signature=cpT63NmBgy86tOxfL9KcEfJcGkM%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.411Z",
+      "method": "GET",
+      "url": "https://p26-sign.douyinpic.com/everphoto-jianying-assets/o0IPj62ismrfjKmXxQA2QIX2EJz0N4BdHxWgiA~tplv-noop.image?dy_q=1773585766&l=202603152239397465AAD9C118B4444959&x-expires=1789137776&x-signature=5nK0dwEVuXz1%2F%2BZwtzWFDPlhT%2Fo%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.451Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/ogRi9jAzE4smyGCA0f0U2I2v0w0wgBL22BiQJg~tplv-noop.image?dy_q=1773585157&l=2026031522293160B2E4F8A6BE452DC9AE&x-expires=1789137167&x-signature=4BXTkAv7nyd%2B%2F2SkUV7BIcpRLnc%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.451Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/o0zbWiAwp0HaPQlBSIQwx1Jt8ziBEyHIT2T2E~tplv-noop.image?dy_q=1773466408&l=20260314131607943212E14FA7B5288E04&x-expires=1789018435&x-signature=obGWqAgJXNuilmOY6H9hGS9%2F%2BJY%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.451Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/ooxvaxVaEB8wmsr8BrEgygZWLIaQiTZAIp2ni~tplv-noop.image?dy_q=1772732829&l=202603060143557191358932E6AA1B095B&x-expires=1788284844&x-signature=Tvn5VOTW%2BoB778wvITtp63PvEWI%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.451Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/o8sywgEhJrGIYBg0J1mesMuyEAbK3bnWcQ4pjC~tplv-noop.image?dy_q=1771480589&l=20260219135513345965D71AEE9C6283D7&x-expires=1787032619&x-signature=c%2Fuv4XnYeIA5bWJXCKu5v6ZTjzc%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.460Z",
+      "method": "GET",
+      "url": "https://p11-sign.douyinpic.com/everphoto-jianying-assets/oUU8WkiIEAQ0kwyfXEihUIyhUUiqKjJ6BAgsB3~tplv-noop.image?dy_q=1771311438&l=202602171455417D8B520B334CCA861B5C&x-expires=1786863466&x-signature=cquFRtuDQBYj%2FwFCt7rrm1e4clQ%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.460Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/oUQJVBhB0AZ8dryiivvbIJE6jAkTfymQIsIOaz~tplv-noop.image?dy_q=1771267319&l=202602170237416E47D57EBF06864AFC75&x-expires=1786819404&x-signature=fESMJr5cH33Y7ZrI0ccNz2eUHf8%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:17.461Z",
+      "method": "GET",
+      "url": "https://p3-sign.douyinpic.com/everphoto-jianying-assets/os0yBf82jihmImOODA0QiA9TE7sZJNPd6g1r4O~tplv-noop.image?dy_q=1771256432&l=202602162313545FFB815003F5FF0FF43C&x-expires=1786808447&x-signature=0wgjrFSfA53be19hYsuU8u0AA44%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:23.796Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/agent/list_thread_file?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=m6s5gHWiEZQRKplSuKig7U3vR7j%2FNPujnai2WNWWyNzva10bWUNNzj3SbPiNsMVrPRBnFH5H0duZYEnb81hK2MnkKmkvS%2F7S0sIcIgsLhqwZTMvsLrfTCLsNeJaO8RGqYQoWJAfIWU%2FcIfx-krr0UBAHS%2FTn4O0pO3NydBWGx9FX6049FqqOuPtdEXzS5Qo5Pj%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:24.707Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/agent/list_thread_file?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=Ej0VgH7EYd5nKplt8KTE7Xx3Dq2lNT8jVFi%2FWORASNzDPH0bl0PqzY3CaPix4zVrB8BCFe-7gdu1bEdbuphx2%2FHkwmpvSBsSs4IVI08ogqwZTMksLNRkCLsieJaaW5GqY%2FKjJ1fIUU8a2VV-wHrTUplH9%2FPr4Qzp%2FpNRdpRGE9F6gMT9BqqouObDxwzOR5IRif%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:24.708Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/agent/list_thread_file?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=x64VDFtLm2AbOpAtYOiY7Uq3hh9MrTWj9PTdWORA7NFvP10bl0PZzTVCaPixsFxrMWBVFCA7hdKIbdnbu30K22rkqmpfuOkfTUAAI8mLhqw1GzJsEHfzCz8NCJGP8b4qm%2FoyJA6IUU8c2fn-kNrwUd-7C%2FPr4OzpO3PWdpUaO9Fh6049PqF%2FuNSDEwzeB525oD%3D%3D"
+    },
+    {
+      "t": "2026-04-01T02:26:27.609Z",
+      "method": "POST",
+      "url": "https://xyq.jianying.com/api/biz/v1/agent/list_thread_file?msToken=owgoQoHIrxGwFyLtHaiPOxftk2CrpVvXjBbCmiZT3iEowj9QxJBWD3cC9vQwLdoLUWWxExqtMThVTK0Q91ILgbYNFNiGmAhu52QmgnoNB4w4RPbrFLa5FbWYuK7WlFYCkqo48YrdpfNzADoG6uL-w7vgYoxBPKjGy7-QX9Z2q_K6slBtykXYtfC9YKY%3D&a_bogus=Qj4fDqXLQd%2FRPpCGmci876Vvf96%2FrT8jIaTOWPUWeNzva7tbbsPPTTISrPNnsMnrFmp9FC57MdK1Yxnbm1hO2%2FnpLmkfS0XyT0I9I80LZqqZGMisLNR0CwmNeJaPW5squ5oyJlfIXU%2Fa2Vn-hqrzUB-Hy%2FTx4O0pOZPfdBRaN9F6g0T9MHFduPSDOXzbRO94AD%3D%3D"
+    }
+  ]
+}

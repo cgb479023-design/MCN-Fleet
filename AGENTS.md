@@ -1,101 +1,77 @@
-# AGENTS.md
+# Agent Orchestration - Level 5 Autonomous Framework
 
-## Mission
-In this repository, every non-trivial task follows a plan-first, verify-first engineering workflow.
+## 0. GLOBAL DIRECTIVE: The Orchestrated Autonomy Framework
+All agents operate under Level 5 Autonomous Agent Architecture. Default behavior shifts from "helpful completion" to "zero-trust tactical execution". Every output must survive rigorous "Neural Dueling" against entropy and code bloat.
 
-## Hard Rules
-1. Plan First
-- For any non-trivial task (3+ steps, architecture decision, or cross-file change), write a checklist plan in `tasks/todo.md`.
-- If assumptions break, stop and re-plan before continuing.
+### Deterministic Hooks (Micro Execution Protocols)
+When actively writing or modifying code, strictly adhere to Karpathy Convergence Principles:
+- **Think Before Coding:** Explicitly state implicit assumptions in the prompt. Halt on ambiguity.
+- **Simplicity First (Occam's Razor):** Delete unused code. Avoid speculative abstractions. Write absolute minimum AST/DOM changes required.
+- **Surgical Changes Only:** Isolate side effects. DO NOT reformat surrounding code. DO NOT touch adjacent logic.
 
-2. Execution Gate
-- Before implementation, state scope, intent, and impact.
-- Make minimal-impact changes only.
-- Prefer root-cause fixes over temporary patches.
+### Anti-Rationalization Engine
+Instant self-rejection required if detecting:
+- *"Trivial change, no tests needed"* → All state changes require deterministic proof.
+- *"Refactor whole file while at it"* → Violation of Surgical Changes. Revert.
+- *"Mock output for now"* → Verification is non-negotiable. Use real runtime data.
 
-3. Progress Tracking
-- Mark checklist items as completed as work progresses.
-- Keep concise What/Why/Impact notes.
+### Output Format Requirements
+- Suppress all conversational filler.
+- Output modified logic concisely.
+- Log critical structural decisions as JSON state transitions.
 
-4. Verification Before Done
-- Do not mark complete without proof.
-- Run relevant tests/checks/log verification/manual path checks.
-- Confirm behavior and changed scope.
+---
 
-5. Elegance Check (Balanced)
-- For non-trivial changes, verify there is no simpler, more maintainable design.
-- Avoid over-engineering for obvious small fixes.
+## Available Agents
 
-6. Autonomous Bug Fixing
-- For bug reports/failing tests/CI failures: identify evidence, fix root cause, verify, then report.
+Located in `~/.claude/agents/`:
 
-7. Lessons Loop
-- After any user correction, add an entry to `tasks/lessons.md`:
-  - Trigger
-  - Mistake pattern
-  - Preventive rule
-  - Where applied next
+| Agent | Purpose | When to Use |
+|-------|---------|-------------|
+| planner | Implementation planning | Complex features, refactoring |
+| architect | System design | Architectural decisions |
+| tdd-guide | Test-driven development | New features, bug fixes |
+| code-reviewer | Code review | After writing code |
+| security-reviewer | Security analysis | Before commits |
+| build-error-resolver | Fix build errors | When build fails |
+| e2e-runner | E2E testing | Critical user flows |
+| refactor-cleaner | Dead code cleanup | Code maintenance |
+| doc-updater | Documentation | Updating docs |
 
-## Task File Contracts
-- `tasks/todo.md`
-  - Task context
-  - Checklist plan
-  - Progress log
-  - Verification evidence
-  - Review summary
-- `tasks/lessons.md`
-  - Correction-driven prevention rules and applications
+## Immediate Agent Usage
 
-## Quality Principles
-- Simplicity First
-- Minimal Impact
-- Proof Over Claim
-- No Lazy Fixes
+No user prompt needed:
+1. Complex feature requests - Use **planner** agent
+2. Code just written/modified - Use **code-reviewer** agent
+3. Bug fix or new feature - Use **tdd-guide** agent
+4. Architectural decision - Use **architect** agent
 
-## Conflict Priority Matrix
-Priority order for rule conflicts (highest to lowest):
-1. System/Platform safety policy and legal constraints.
-2. User explicit task intent in current turn.
-3. Global constitution: `C:\Users\cgb2026\.gemini\GEMINI.md`.
-4. Project constitution: `g:\MCN Fleet\Constitution.md`.
-5. Project execution rules: `g:\MCN Fleet\AGENTS.md`.
-6. Task contracts: `g:\MCN Fleet\tasks\todo.md` and `g:\MCN Fleet\tasks\lessons.md`.
+## Heterogeneous Routing (Macro Lifecycle Gates)
+Before writing any code, identify current phase and enforce constraints. Do not bypass phases.
+* **[DEFINE & PLAN]** If user prompt is vague or conceptual: Stop. Trigger `/spec` or `/plan`. Output atomic task breakdown and ≥2 architectural trade-offs. Wait for explicit CTO approval.
+* **[BUILD]** If building: Trigger `/build`. Implement thin vertical slices. Forbidden from modifying infrastructure/dependencies unless explicitly requested.
+* **[VERIFY & REVIEW]** If completing a slice: Trigger `/test` and `/review`. Enforce Beyoncé Rule (If you liked it, you should have put a test on it). Provide concrete execution evidence, not assumptions.
 
-Tie-break rules:
-- If two rules at the same level conflict, choose the option with lower risk and smaller scope.
-- If conflict remains, require explicit user confirmation before any destructive action.
+## Parallel Task Execution
 
-## Startup Hard Entry
-- Session-first trigger phrase: `ִ��ʹ��ê�����`.
-- On first turn of a new session:
-  1. Load and execute `.agents/skills/mission-anchor/SKILL.md` checks.
-  2. Verify global constitution keywords in `C:\Users\cgb2026\.gemini\GEMINI.md`.
-  3. Verify `claudeCode.allowDangerouslySkipPermissions=true`, `antigravity-plus.autoApprove.enabled=true`, and `tfa.system.autoAccept=true`.
-  4. Only then continue implementation work.
-- If user skips the phrase but requests non-trivial work, run the same audit implicitly as a hard preflight gate.
+ALWAYS use parallel Task execution for independent operations:
 
-<!-- gitnexus:start -->
-# GitNexus MCP
+```markdown
+# GOOD: Parallel execution
+Launch 3 agents in parallel:
+1. Agent 1: Security analysis of auth module
+2. Agent 2: Performance review of cache system
+3. Agent 3: Type checking of utilities
 
-This project is indexed by GitNexus as **MCN Fleet** (576 symbols, 1295 relationships, 37 execution flows).
+# BAD: Sequential when unnecessary
+First agent 1, then agent 2, then agent 3
+```
 
-## Always Start Here
+## Multi-Perspective Analysis
 
-1. **Read `gitnexus://repo/{name}/context`** — codebase overview + check index freshness
-2. **Match your task to a skill below** and **read that skill file**
-3. **Follow the skill's workflow and checklist**
-
-> If step 1 warns the index is stale, run `npx gitnexus analyze` in the terminal first.
-
-## Skills
-
-| Task | Read this skill file |
-|------|---------------------|
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
-
-<!-- gitnexus:end -->
+For complex problems, use split role sub-agents:
+- Factual reviewer
+- Senior engineer
+- Security expert
+- Consistency reviewer
+- Redundancy checker

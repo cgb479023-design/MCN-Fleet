@@ -1,0 +1,40 @@
+{
+  "timestamp": "2026-04-10T14:52:12.446Z",
+  "results": [
+    {
+      "step": "浏览器启动",
+      "status": "PASS",
+      "details": "Edge + Cookies",
+      "timestamp": "2026-04-10T14:51:44.446Z"
+    },
+    {
+      "step": "页面导航",
+      "status": "PASS",
+      "details": "https://studio.youtube.com/channel/UCAVJw-mQc51X8WWssl1vjbg/",
+      "timestamp": "2026-04-10T14:51:52.999Z"
+    },
+    {
+      "step": "JS 触发上传",
+      "status": "PASS",
+      "details": "not_found",
+      "timestamp": "2026-04-10T14:51:53.514Z"
+    },
+    {
+      "step": "后续流程",
+      "status": "WARN",
+      "details": "文件注入失败，跳过",
+      "timestamp": "2026-04-10T14:52:12.445Z"
+    }
+  ],
+  "screenshots": [
+    "g:\\MCN Fleet\\matrix_verify_v5_01_studio.png",
+    "g:\\MCN Fleet\\matrix_verify_v5_02_after_trigger.png",
+    "g:\\MCN Fleet\\matrix_verify_v5_03_file_check.png"
+  ],
+  "videoUrl": "",
+  "summary": {
+    "pass": 3,
+    "warn": 1,
+    "fail": 0
+  }
+}

@@ -1,11 +1,14 @@
 {
-    "typescript.tsserver.web.projectWideIntellisense.suppressSemanticErrors": true,
-    "typescript.inlayHints.propertyDeclarationTypes.enabled": true,
-    "typescript.inlayHints.parameterTypes.enabled": true,
-    "claudeCode.allowDangerouslySkipPermissions": true,
-    "antigravity-plus.autoApprove.enabled": true,
-    "tfa.system.autoAccept": true,
-    "tfa.dashboard.includeSecondaryModels": true,
-    "workbench.secondarySideBar.defaultVisibility": "visible",
-    "claudeCode.preferredLocation": "sidebar"
+  // Claude Code 扩展配置 - 使用 Ollama 本地服务
+  "anthropic.mcp.enabled": true,
+  "anthropic.mcp.providerType": "openai",
+  "anthropic.mcp.openai.baseUrl": "http://localhost:11434/v1",
+  "anthropic.mcp.openai.apiKey": "ollama",
+  "anthropic.mcp.openai.model": "gemma4:31b-cloud",
+  
+  // 终端环境变量
+  "terminal.integrated.env.windows": {
+    "ANTHROPIC_BASE_URL": "http://localhost:11434/v1",
+    "ANTHROPIC_API_KEY": "ollama"
+  }
 }

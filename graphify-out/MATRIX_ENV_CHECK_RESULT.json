@@ -1,0 +1,60 @@
+{
+  "timestamp": "2026-04-10T13:13:44.425Z",
+  "checks": [
+    {
+      "name": "环境变量文件 (.env)",
+      "status": "WARN",
+      "message": "已存在但缺少关键配置"
+    },
+    {
+      "name": "测试视频文件",
+      "status": "PASS",
+      "message": "找到 3 个视频: assets/real_video.mp4, assets/dummy_vids_export.mp4, workspace/apex_asset.mp4"
+    },
+    {
+      "name": "项目依赖 (node_modules)",
+      "status": "PASS",
+      "message": "已安装，大小: 0MB"
+    },
+    {
+      "name": "Playwright 安装",
+      "status": "PASS",
+      "message": "Playwright ^1.58.2 已声明"
+    },
+    {
+      "name": "Playwright 浏览器",
+      "status": "PASS",
+      "message": "使用系统 Edge: C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    },
+    {
+      "name": "Fleet Profile 目录",
+      "status": "PASS",
+      "message": "存在 49 个 profile"
+    },
+    {
+      "name": "MatrixUploader 源文件",
+      "status": "PASS",
+      "message": "存在，1127 行代码"
+    },
+    {
+      "name": "AutoRepair 自愈模块",
+      "status": "PASS",
+      "message": "已实现"
+    },
+    {
+      "name": "ProxyPool 代理池",
+      "status": "PASS",
+      "message": "已实现"
+    },
+    {
+      "name": "SysLogService 日志服务",
+      "status": "PASS",
+      "message": "已实现"
+    }
+  ],
+  "summary": {
+    "pass": 9,
+    "warn": 1,
+    "fail": 0
+  }
+}

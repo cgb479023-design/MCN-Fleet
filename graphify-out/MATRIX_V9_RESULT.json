@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-04-11T06:55:05.138Z",
+  "channelId": "UCaVJw-mQc51X8WWssI1vjbg",
+  "results": [
+    {
+      "status": "PASS",
+      "msg": "浏览器启动 + Cookies",
+      "time": "2026-04-11T06:53:28.936Z"
+    },
+    {
+      "status": "FAIL",
+      "msg": "文件输入框未出现",
+      "time": "2026-04-11T06:54:04.296Z"
+    },
+    {
+      "status": "PASS",
+      "msg": "用户协助完成",
+      "time": "2026-04-11T06:55:05.137Z"
+    }
+  ],
+  "summary": {
+    "pass": 2,
+    "warn": 0,
+    "fail": 1
+  }
+}

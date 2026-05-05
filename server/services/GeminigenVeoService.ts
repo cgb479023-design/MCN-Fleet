@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { SysLogService } from './sysLogService';
 import { StealthProfile } from '../matrix/StealthProfile';
+import { VideoPromptSanitizer } from './VideoPromptSanitizer';
 
 /**
  * GeminigenVeoService — AI video generation via Geminigen.ai (Veo 3.1 / Sora 2)
@@ -82,8 +83,9 @@ export class GeminigenVeoService {
         prompt: string,
         model: 'veo3.1' | 'sora2' | 'grok' = 'veo3.1'
     ): Promise<string> {
+        const sanitizedPrompt = VideoPromptSanitizer.sanitize(prompt, `geminigen:${channelId}`);
         SysLogService.info(`[Geminigen] [${channelId}] Starting ${model} video generation...`);
-        SysLogService.info(`[Geminigen] [${channelId}] Prompt: "${prompt.substring(0, 80)}..."`);
+        SysLogService.info(`[Geminigen] [${channelId}] Prompt: "${sanitizedPrompt.substring(0, 80)}..."`);
 
         await this.init();
         if (!this.page) throw new Error('[Geminigen] Browser page not initialized');
@@ -98,14 +100,14 @@ export class GeminigenVeoService {
                 waitUntil: 'domcontentloaded',
                 timeout: 20000
             });
-            await this.page.waitForTimeout(3000);
+            await this.waitForSettledPage();
 
             // 3. Select the model if multiple options are available
             await this.selectModel(model);
 
             // 4. Input the prompt
             SysLogService.info(`[Geminigen] [${channelId}] Entering prompt...`);
-            await this.inputPrompt(prompt);
+            await this.inputPrompt(sanitizedPrompt);
 
             // 5. Handle Cloudflare Turnstile challenge if present
             await this.handleTurnstile();
@@ -149,7 +151,7 @@ export class GeminigenVeoService {
             waitUntil: 'domcontentloaded',
             timeout: 15000
         });
-        await this.page.waitForTimeout(3000);
+        await this.waitForSettledPage();
 
         // Check if we need to log in
         const loginStatus = await this.page.evaluate(() => {
@@ -171,10 +173,10 @@ export class GeminigenVeoService {
             );
             if (googleLogin) {
                 await googleLogin.click();
-                await this.page.waitForTimeout(5000);
+                await this.waitForSettledPage();
                 // Google OAuth popup will use our existing Google session from persistent context
                 SysLogService.info('[Geminigen] Google OAuth initiated, waiting for redirect...');
-                await this.page.waitForTimeout(5000);
+                await this.waitForSettledPage();
             } else {
                 SysLogService.warn('[Geminigen] Could not find Google login button');
             }
@@ -330,7 +332,7 @@ export class GeminigenVeoService {
         const startTime = Date.now();
 
         while (Date.now() - startTime < maxWaitMs) {
-            const status = await this.page.evaluate(() => {
+            const status = await this.safeEvaluate(() => {
                 const body = document.body.textContent || '';
 
                 // Check for video element (generation complete)
@@ -342,7 +344,12 @@ export class GeminigenVeoService {
                 }
 
                 // Check for download button (means video is ready)
-                const downloadBtn = document.querySelector('button:has-text("Download"), a[download], [class*="download"]');
+                const downloadBtn = Array.from(document.querySelectorAll('button, a, [class*="download"]')).find((el) => {
+                    if (el instanceof HTMLAnchorElement && el.hasAttribute('download')) return true;
+                    const text = (el.textContent || '').toLowerCase();
+                    const className = (el.getAttribute('class') || '').toLowerCase();
+                    return text.includes('download') || className.includes('download');
+                });
                 if (downloadBtn) return 'DOWNLOAD_READY';
 
                 // Check for progress indicators
@@ -360,7 +367,7 @@ export class GeminigenVeoService {
                 }
 
                 return 'WAITING';
-            });
+            }, 'WAITING');
 
             if (status === 'VIDEO_READY' || status === 'DOWNLOAD_READY') {
                 SysLogService.info(`[Geminigen] [${channelId}] ✅ Video generation complete!`);
@@ -478,5 +485,36 @@ export class GeminigenVeoService {
             this.page = null;
             SysLogService.info('[Geminigen] Browser context closed.');
         }
+    }
+
+    private async waitForSettledPage(extraDelayMs = 1500): Promise<void> {
+        if (!this.page) return;
+
+        await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
+        await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
+        await this.page.waitForTimeout(extraDelayMs);
+    }
+
+    private async safeEvaluate<T>(fn: () => T, fallback: T, retries = 3): Promise<T> {
+        if (!this.page) return fallback;
+
+        for (let attempt = 0; attempt < retries; attempt++) {
+            try {
+                return await this.page.evaluate(fn);
+            } catch (error: any) {
+                if (!this.isNavigationInterruption(error) || attempt === retries - 1) {
+                    throw error;
+                }
+                SysLogService.warn('[Geminigen] Evaluation interrupted by navigation. Retrying...');
+                await this.waitForSettledPage(1000);
+            }
+        }
+
+        return fallback;
+    }
+
+    private isNavigationInterruption(error: any): boolean {
+        const message = String(error?.message || error || '');
+        return message.includes('Execution context was destroyed') || message.includes('Cannot find context with specified id');
     }
 }

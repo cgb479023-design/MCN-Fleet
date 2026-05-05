@@ -12,10 +12,21 @@ import { DCCPCompiler } from './DCCPCompiler';
 import { GoogleFlowService } from './GoogleFlowService';
 import { GeminigenVeoService } from './GeminigenVeoService';
 import { SeeDanceService } from './SeeDanceService';
+import { ViralEvolutionService } from './viralEvolutionService';
+import { TrendContextService } from './TrendContextService';
+import { VideoPromptSanitizer } from './VideoPromptSanitizer';
+import { AEVEngine } from '../../src/services/AEVEngine';
+import { RetentionGenomeService } from './RetentionGenomeService';
+import { RetentionTelemetryService } from './RetentionTelemetryService';
+import { GenomeSelectorService } from './GenomeSelectorService';
+import { GenomeFitnessService } from './GenomeFitnessService';
 import fs from 'fs';
 import path from 'path';
 
 export class AutonomousOrchestrator {
+  private readonly providerCooldownMs = 30 * 60 * 1000;
+  private readonly channelFailureLimit = 3;
+  private readonly channelFailureCooldownMs = 20 * 60 * 1000;
   private memoryPath = path.join(process.cwd(), '.claude', 'memory', 'progress.txt');
   private fleetManager = new FleetManager();
   private dopamineService = new DopamineService();
@@ -23,6 +34,12 @@ export class AutonomousOrchestrator {
   private walletService = new SovereignWalletService();
   private sensory = new SensoryObserver();
   private viralGenetic = new ViralGeneticService(); // [NEW] Phase 5
+  private viralEvolution = new ViralEvolutionService();
+  private trendContext = new TrendContextService();
+  private retentionGenome = new RetentionGenomeService();
+  private retentionTelemetry = new RetentionTelemetryService();
+  private genomeSelector = new GenomeSelectorService();
+  private genomeFitness = new GenomeFitnessService();
 
   // V9.0 Triple-Engine AI Video Generation
   private googleFlow = new GoogleFlowService();
@@ -31,6 +48,8 @@ export class AutonomousOrchestrator {
 
   private isRunning: boolean = false;
   private activeLoops: Set<string> = new Set();
+  private providerCooldowns = new Map<string, { until: number; reason: string }>();
+  private channelFailureState = new Map<string, { count: number; cooldownUntil: number; reason: string }>();
 
   public start(): void {
     if (this.isRunning) {
@@ -77,23 +96,13 @@ export class AutonomousOrchestrator {
           const publishTime = new Date(publishTimeString);
 
           if (now >= publishTime) {
-            SysLogService.info(`[Time-Watcher] ⏰ Scheduled Publish Time Reached for ${video.id} (${video.title}). Firing Swarm!`);
+            SysLogService.info(`[Time-Watcher] ⏰ Scheduled publish threshold reached for ${video.id} (${video.title}).`);
 
             // 1. Update status to PUBLISHED
-            db.prepare(`UPDATE manifests SET status = 'PUBLISHED' WHERE id = ?`).run(video.id);
+            SysLogService.info(`[Time-Watcher] Manifest ${video.id} is now owned by RalphLoop for publish-state finalization.`);
 
-            // 2. Fire Ghost Swarm
-            const comments = [
-              video.pinnedComment || "Amazing video!",
-              "This aligns perfectly with the current algorithmic trends. 🔥",
-              "Crazy algorithmic timing on this one.",
-              "Had to stop scrolling for this.",
-              "Viral potential right here."
-            ];
-
-            this.dopamineService.deployGhostFleet(video.channelId, video.videoPath, 5)
-              .then(() => SysLogService.info(`[Time-Watcher] Swarm deployment complete for ${video.id}`))
-              .catch((e: any) => SysLogService.error(`[Time-Watcher] Swarm failed for ${video.id}: ${e.message}`));
+            // 2. Post-publish side effects are now handled in RalphLoop.
+            SysLogService.info(`[Time-Watcher] Swarm dispatch skipped for ${video.id}; RalphLoop will coordinate post-publish actions.`);
           }
         }
       } catch (error: any) {
@@ -142,6 +151,15 @@ export class AutonomousOrchestrator {
           break;
         }
 
+        const channelCooldownRemaining = this.getChannelCooldownRemaining(channelId);
+        if (channelCooldownRemaining > 0) {
+          const state = this.channelFailureState.get(channelId)!;
+          SysLogService.warn(`[NeuralLoop][${channelId}] Cooling down for ${Math.ceil(channelCooldownRemaining / 1000)}s after repeated failures: ${state.reason}`);
+          this.fleetManager.updateChannelStatus(channelId, { lifecycleState: 'SLEEP' });
+          await this.sleep(channelCooldownRemaining);
+          continue;
+        }
+
         // 0. [Sovereign] Check Gas for Action
         const hasGas = await this.walletService.checkGasForAction(channelId);
         if (!hasGas) {
@@ -153,19 +171,48 @@ export class AutonomousOrchestrator {
 
         SysLogService.info(`[NeuralLoop][${channelId}] Survival Tier: ${tier} `);
 
+        const channels = this.fleetManager.getChannels();
+        const currentChannel = channels.find(c => c.id === channelId);
+        const niche = currentChannel?.niche || 'Cyberpunk Tech Reviews';
+
         // [Phase 5] Check for dominant genes to inject
-        const bestGene = this.viralGenetic.getBestGene();
-        let prompt = 'Niche: Cyberpunk Tech Reviews';
+        const nicheTrendContext = await this.trendContext.getContext(niche);
+        const candidateGenes = this.viralGenetic.getGenes();
+        const fitnessMap = this.genomeFitness.getFitnessMap();
+        const failureSummary = this.genomeFitness.getRecentFailureSummary();
+        const bestGene = this.genomeSelector.pickBestGene(candidateGenes, nicheTrendContext.report.keywords, fitnessMap);
+        const rawBaseGenome = this.retentionGenome.createGenome(niche, nicheTrendContext.report, bestGene?.keywords || []);
+        const baseGenome = this.retentionGenome.applyFailureMutation(rawBaseGenome, failureSummary.topReasons);
+        const evolvedStrategy = await this.viralEvolution.proposeEvolvedStrategy(
+          channelId,
+          niche,
+          nicheTrendContext,
+          baseGenome,
+          failureSummary.summary
+        );
+        let prompt = `Niche: ${niche}`;
         if (bestGene && bestGene.sourceChannel !== channelId) {
           SysLogService.info(`[NeuralLoop][${channelId}] 🧬 Injecting dominant gene from ${bestGene.sourceChannel} (APV: ${bestGene.apv.toFixed(2)
             })`);
+          SysLogService.info(
+            `[NeuralLoop][${channelId}] Gene selector score=${bestGene.selectionScore.toFixed(2)} retention=${bestGene.retentionScore.toFixed(2)}`
+          );
           prompt = `${prompt}. ${bestGene.promptStructure} `;
         }
+
+        if (failureSummary.topReasons.length > 0) {
+          SysLogService.info(
+            `[NeuralLoop][${channelId}] Failure mutation applied to genome: ${failureSummary.topReasons.join(', ')}`
+          );
+        }
+
+        prompt = `${prompt}. ${evolvedStrategy}. [TREND SIGNAL] ${nicheTrendContext.summary}. ${this.retentionGenome.compileDirective(baseGenome)} [FAILURE IMMUNITY] ${failureSummary.summary}`;
 
         const compiledPrompt = DCCPCompiler.compile(prompt);
 
         // [IPE Gate] 逻辑门禁：如果生成的指令不包含此物理指纹，严禁进入执行环节。
         if (!DCCPCompiler.validate(compiledPrompt)) {
+          await this.pauseAfterFailure(channelId, 'DCCP validation failed', 10000);
           SysLogService.error(`[NeuralLoop][${channelId}][IPE_GATE] 逻辑坍缩：编译结果缺失物理指纹。严禁投射。`);
           continue;
         }
@@ -181,7 +228,14 @@ export class AutonomousOrchestrator {
         try {
           // [Phase 9] Check for Scheduled Publish Plans from React UI
           const db = (await import('./databaseService')).DatabaseService.getInstance();
-          const pendingPlan = db.prepare(`SELECT * FROM manifests WHERE channelId = ? AND status = 'GENERATING' ORDER BY timestamp ASC LIMIT 1`).get(channelId) as any;
+          const pendingPlan = db.prepare(`
+            SELECT * FROM manifests
+            WHERE channelId = ?
+              AND status = 'GENERATING'
+              AND (workflowOwner IS NULL OR workflowOwner = 'AUTO')
+            ORDER BY timestamp ASC
+            LIMIT 1
+          `).get(channelId) as any;
 
           if (pendingPlan) {
             SysLogService.info(`[NeuralLoop][${channelId}] Found pending Publish Plan: ${pendingPlan.id} | ${pendingPlan.title} `);
@@ -204,19 +258,81 @@ export class AutonomousOrchestrator {
           if (error.message?.includes('Quality Gate')) {
             SysLogService.warn(`[Meta - Agent] Quality Gate persistent failure detected.Triggering gene mutation...`);
             // this.triggerMetaAgentMutation();
-            await this.sleep(5000); // Cool down before retry
+            await this.pauseAfterFailure(channelId, error.message, 5000);
             continue; // Re-run the loop with mutated gene
           }
           throw error;
         }
 
         // 2. Render: 物理合成素材
+        const contentTrendContext = await this.trendContext.getContext(niche, `${title} ${description} ${pinnedComment}`);
+        const predictedPotential = await this.viralEvolution.predictViralPotential(title, description);
+        const evolvedGenome = this.retentionGenome.evolveGenome(
+          baseGenome,
+          contentTrendContext.trendAlignment,
+          predictedPotential.combined
+        );
+        const retentionCurve = this.retentionGenome.scoreCurve(
+          evolvedGenome,
+          title,
+          description,
+          contentTrendContext.trendAlignment
+        );
+        const aevResult = AEVEngine.calculate({
+          views: 0,
+          viewsTrend: 0,
+          watchTime: 0,
+          watchTimeTrend: 0,
+          subscribers: 0,
+          subscribersTrend: 0,
+          retentionRate: 0.45 + (predictedPotential.retention * 0.35),
+          avdPercent: 35 + (predictedPotential.combined * 45),
+          interactionRate: 0.03 + (predictedPotential.ctr * 0.05),
+          initialEngagement: predictedPotential.ctr >= 0.55,
+          sessionDepth: 1 + predictedPotential.combined,
+          fanActivation: predictedPotential.diversity * 0.2,
+          trendAlignment: contentTrendContext.trendAlignment
+        });
+
+        content.retentionGenome = evolvedGenome;
+        content.retentionSummary = retentionCurve.summary;
+        content.videoPrompt = [
+          content.videoPrompt,
+          this.retentionGenome.compileDirective(evolvedGenome)
+        ].filter(Boolean).join(' ');
+
+        SysLogService.info(
+          `[NeuralLoop][${channelId}] Trend-aligned AEV score ${aevResult.totalScore} | alignment=${contentTrendContext.trendAlignment.toFixed(2)} | predicted=${predictedPotential.combined.toFixed(2)} | retention=${retentionCurve.score.toFixed(2)}`
+        );
+
+        content.viralData = [
+          content.viralData,
+          `AEV score ${aevResult.totalScore}`,
+          `Trend alignment ${contentTrendContext.trendAlignment.toFixed(2)}`,
+          `Retention curve ${retentionCurve.score.toFixed(2)}`,
+          retentionCurve.leadingSignals.join(', '),
+          contentTrendContext.summary
+        ].filter(Boolean).join(' | ');
+
+        // [VIRAL QUALITY GATE] - 基因门禁：低质量演化严禁投射。
+        const VIRAL_THRESHOLD = 750; // Configurable based on niche
+        if (aevResult.totalScore < VIRAL_THRESHOLD) {
+          await this.pauseAfterFailure(channelId, `AEV below threshold: ${aevResult.totalScore}`, 15000);
+          SysLogService.warn(`[NeuralLoop][${channelId}][QUALITY_GATE] 演化退化：评分 ${aevResult.totalScore} 低于阈值 ${VIRAL_THRESHOLD}. 强制执行基因突变。`);
+          // 记录反馈，引导下一次进化
+          this.logProgress(`[${channelId}] REJECTED: Score ${aevResult.totalScore}. Reason: ${aevResult.bottlenecks.join(', ')}`);
+          continue; // 重新进入循环，触发新的进化建议
+        }
+
         this.fleetManager.updateChannelStatus(channelId, { lifecycleState: 'RENDER' });
         SysLogService.info(`[NeuralLoop][${channelId}]RENDER: Initiating V8.0 Multi - Modal Synthesis Pipeline.`);
 
         // --- V9.0 Triple-Engine Video Generation Pipeline ---
         // 🥇 Google Flow (Veo 3.1) → 🥈 Geminigen (Veo 3.1/Sora 2) → 🥉 SeeDance 即梦 (ByteDance)
-        const videoPrompt = `${title}. ${description}.Cinematic, engaging, short - form vertical video.`;
+        const videoPrompt = VideoPromptSanitizer.sanitize(
+          `${title}. ${description}. ${content.videoPrompt || ''} Cinematic, engaging, short - form vertical video.`,
+          `autonomous-orchestrator:${channelId}`
+        );
         let videoPath = '';
 
         const engines = [
@@ -226,17 +342,32 @@ export class AutonomousOrchestrator {
         ];
 
         for (const engine of engines) {
+          if (this.isProviderCoolingDown(engine.name)) {
+            const cooldown = this.providerCooldowns.get(engine.name)!;
+            SysLogService.warn(`[NeuralLoop][${channelId}] ${engine.name} cooling down until ${new Date(cooldown.until).toISOString()}: ${cooldown.reason}`);
+            continue;
+          }
           try {
             SysLogService.info(`[NeuralLoop][${channelId}]RENDER: Trying ${engine.name}...`);
             videoPath = await engine.fn();
+            this.providerCooldowns.delete(engine.name);
             SysLogService.info(`[NeuralLoop][${channelId}] ✅ ${engine.name} succeeded!`);
             break;
           } catch (err: any) {
+            if (this.shouldCooldownProvider(err?.message || '')) {
+              this.providerCooldowns.set(engine.name, {
+                until: Date.now() + this.providerCooldownMs,
+                reason: err.message
+              });
+            }
             SysLogService.warn(`[NeuralLoop][${channelId}] ${engine.name} failed: ${err.message} `);
           }
         }
 
-        if (!videoPath) throw new Error('V9.0 Triple-Engine Pipeline: All engines failed to generate video.');
+        if (!videoPath) {
+          await this.pauseAfterFailure(channelId, 'All video engines failed', 30000);
+          throw new Error('V9.0 Triple-Engine Pipeline: All engines failed to generate video.');
+        }
 
         // Broadcast Media Ghosting (Visualizer)
         const mockBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -248,15 +379,23 @@ export class AutonomousOrchestrator {
         const uploader = new MatrixUploader(channelId);
         let videoUrl = '';
         try {
-          videoUrl = await uploader.uploadAndIgnite(
+          const uploadResult = await uploader.uploadAndIgnite(
             videoPath,
             channelId,
             title,
             description,
             pinnedComment,
             scheduledDate,
-            scheduledTime
+            scheduledTime,
+            undefined,
+            {
+              tags: ['Karen vs AI', 'instant karma', 'cctv footage', 'AI fails', 'funny shorts', 'justice'],
+              playlists: ['Karen vs AI Shorts', 'Instant Karma Fails'],
+              alteredContent: 'YES',
+              strictMetadata: true
+            }
           );
+          videoUrl = uploadResult.youtubeUrl;
 
           if (pendingPlanId) {
             const newStatus = scheduledDate ? 'SCHEDULED' : 'PUBLISHED';
@@ -269,12 +408,12 @@ export class AutonomousOrchestrator {
           this.fleetManager.updateChannelStatus(channelId, { lastUploadTime: Date.now() });
           this.broadcastPulse(`[${channelId}] Asset Deployed Successfully: ${videoUrl} `);
 
-          // [Phase 8.5] Ghost Fleet Deployment & Sovereignty Pillar
-          const ghostCount = await this.dopamineService.deployGhostFleet(channelId, videoUrl);
-          SysLogService.info(`[Sovereignty] 👻 Ghost Fleet manifested ${ghostCount} nodes for ${channelId}.`);
+          // [Phase 8.5] Owner-only growth compliance boundary.
+          SysLogService.info(`[GrowthCompliance] Secondary comment swarm skipped for ${channelId}; owner-authenticated comment only.`);
 
           // [Praetorian] Log deterministic progress
           this.logProgress(`[${channelId}]DEPLOYED: ${videoUrl} | Timestamp: ${new Date().toISOString()} `);
+          this.channelFailureState.delete(channelId);
         } finally {
           await uploader.cleanup();
         }
@@ -284,6 +423,26 @@ export class AutonomousOrchestrator {
         SysLogService.info(`[Orchestrator] 点火完成。进入观察期...`);
         await this.sleep(10000); // Reduced wait for V8.5 rapid resonance
         const telemetry = await this.sensory.observe(videoUrl);
+        const retentionSnapshot = this.retentionTelemetry.recordSnapshot(
+          channelId,
+          videoUrl,
+          telemetry,
+          content.retentionGenome || baseGenome,
+          retentionCurve,
+          contentTrendContext.trendAlignment
+        );
+
+        if (bestGene) {
+          const fitnessRecord = this.genomeFitness.recordOutcome(bestGene, retentionSnapshot);
+          SysLogService.info(
+            `[NeuralLoop][${channelId}] Gene fitness updated: ${bestGene.id} -> ${fitnessRecord.status} | retention=${fitnessRecord.lastRetentionRate.toFixed(2)}`
+          );
+        }
+
+        telemetry.retentionRate = retentionSnapshot.retentionRate;
+        telemetry.avdPercent = retentionSnapshot.avdPercent;
+        telemetry.first3sHold = retentionSnapshot.first3sHold;
+        telemetry.completionRate = retentionSnapshot.completionRate;
 
         // [Phase 8.5] Viral Recursion Audit (Target: 10M)
         const isViral = await this.dopamineService.monitorViralLoop(channelId, telemetry.realApv);
@@ -301,7 +460,7 @@ export class AutonomousOrchestrator {
 
         // 6. Repeat: 意志进化
         SysLogService.info(`[NeuralLoop][${channelId}]REPEAT: Updating memory and scheduling next cycle.`);
-        const decision = StrategyRouter.decide(telemetry.realApv);
+        const decision = StrategyRouter.decide(telemetry.realApv, telemetry.retentionRate);
         await this.fleetManager.updateSoul(channelId, telemetry, decision);
 
         // Self-Replication logic (Phase 7)
@@ -416,4 +575,63 @@ export class AutonomousOrchestrator {
   }
 
   private sleep(ms: number) { return new Promise<void>(resolve => setTimeout(resolve, ms)); }
+
+  private getChannelCooldownRemaining(channelId: string): number {
+    const state = this.channelFailureState.get(channelId);
+    if (!state) return 0;
+
+    if (state.cooldownUntil <= Date.now()) {
+      if (state.count < this.channelFailureLimit) {
+        this.channelFailureState.delete(channelId);
+      } else {
+        state.cooldownUntil = 0;
+        this.channelFailureState.set(channelId, state);
+      }
+      return 0;
+    }
+
+    return Math.max(0, state.cooldownUntil - Date.now());
+  }
+
+  private async pauseAfterFailure(channelId: string, reason: string, defaultMs: number): Promise<void> {
+    const state = this.channelFailureState.get(channelId) || { count: 0, cooldownUntil: 0, reason: '' };
+    state.count += 1;
+    state.reason = reason;
+
+    let delayMs = defaultMs;
+    if (state.count >= this.channelFailureLimit) {
+      state.cooldownUntil = Date.now() + this.channelFailureCooldownMs;
+      delayMs = this.channelFailureCooldownMs;
+      SysLogService.warn(`[NeuralLoop][${channelId}] Failure budget exhausted (${state.count}). Entering cooldown for ${Math.ceil(delayMs / 60000)} minutes: ${reason}`);
+    } else {
+      state.cooldownUntil = 0;
+      SysLogService.warn(`[NeuralLoop][${channelId}] Failure budget ${state.count}/${this.channelFailureLimit}: ${reason}`);
+    }
+
+    this.channelFailureState.set(channelId, state);
+    this.fleetManager.updateChannelStatus(channelId, { lifecycleState: 'SLEEP' });
+    await this.sleep(delayMs);
+  }
+
+  private isProviderCoolingDown(providerName: string): boolean {
+    const cooldown = this.providerCooldowns.get(providerName);
+    if (!cooldown) return false;
+
+    if (cooldown.until <= Date.now()) {
+      this.providerCooldowns.delete(providerName);
+      return false;
+    }
+
+    return true;
+  }
+
+  private shouldCooldownProvider(message: string): boolean {
+    const normalized = message.toLowerCase();
+    return normalized.includes('requires login')
+      || normalized.includes('not logged in')
+      || normalized.includes('run login script first')
+      || normalized.includes('ai assistant directory')
+      || normalized.includes('redirected to the xiaoyunque home workspace')
+      || normalized.includes('generic home/agent surface');
+  }
 }

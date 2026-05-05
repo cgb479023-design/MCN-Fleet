@@ -36,7 +36,7 @@ export const useTelemetry = (maxLogs: number = 50) => {
                     const data = JSON.parse(event.data);
                     const logId = Math.random().toString(36).substr(2, 9);
 
-                    let newLog: TelemetryLog = {
+                    const newLog: TelemetryLog = {
                         id: logId,
                         timestamp: data.timestamp || new Date().toISOString(),
                         level: data.level || 'INFO',

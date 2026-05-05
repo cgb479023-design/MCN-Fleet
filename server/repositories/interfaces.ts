@@ -1,4 +1,38 @@
-import { Channel, Wallet, ViralGene, AssetUsage } from '@prisma/client';
+export interface Channel {
+  id: string;
+  name: string;
+  niche: string;
+  uploadFrequencyHours: number;
+  lastUploadTime?: Date | null;
+  status: string;
+  survivalTier?: string | null;
+  parentId?: string | null;
+  birthTime?: Date | null;
+  geneticSoul?: string | null;
+  lifecycleState?: string | null;
+}
+
+export interface Wallet {
+  channelId: string;
+  privateKey: string;
+  address: string;
+  balance: string;
+}
+
+export interface ViralGene {
+  id: string;
+  sourceChannelId: string;
+  apv: number;
+  keywords: string;
+  promptStructure: string;
+  timestamp: Date;
+}
+
+export interface AssetUsage {
+  filename: string;
+  timestamp: Date;
+  channelId: string;
+}
 
 export interface IBaseRepository<T, IdType = string> {
   findById(id: IdType): Promise<T | null>;

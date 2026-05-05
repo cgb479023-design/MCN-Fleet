@@ -69,7 +69,7 @@ export class AssetIntelligence {
         },
         config: {
           imageConfig: {
-            aspectRatio: "16:9"
+            aspectRatio: "9:16"
           }
         },
       });

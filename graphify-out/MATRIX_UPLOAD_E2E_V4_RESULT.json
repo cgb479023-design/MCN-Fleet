@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-04-10T14:48:43.384Z",
+  "channelId": "UCAVJw-mQc51X8WWssl1vjbg",
+  "videoUrl": "",
+  "results": [
+    {
+      "step": "浏览器启动",
+      "status": "PASS",
+      "details": "Edge persistent context",
+      "timestamp": "2026-04-10T14:47:45.654Z"
+    },
+    {
+      "step": "频道 ID",
+      "status": "PASS",
+      "details": "UCAVJw-mQc51X8WWssl1vjbg",
+      "timestamp": "2026-04-10T14:47:45.664Z"
+    },
+    {
+      "step": "兼容性警告",
+      "status": "PASS",
+      "details": "已处理",
+      "timestamp": "2026-04-10T14:47:54.672Z"
+    },
+    {
+      "step": "页面访问",
+      "status": "PASS",
+      "details": "https://studio.youtube.com/channel/UCAVJw-mQc51X8WWssl1vjbg/videos/upload?d=ud",
+      "timestamp": "2026-04-10T14:47:55.085Z"
+    },
+    {
+      "step": "上传对话框触发",
+      "status": "WARN",
+      "details": "未检测到上传对话框",
+      "timestamp": "2026-04-10T14:48:18.173Z"
+    },
+    {
+      "step": "视频文件",
+      "status": "PASS",
+      "details": "2.38 MB",
+      "timestamp": "2026-04-10T14:48:20.273Z"
+    },
+    {
+      "step": "视频文件注入",
+      "status": "WARN",
+      "details": "文件输入框未出现",
+      "timestamp": "2026-04-10T14:48:35.331Z"
+    },
+    {
+      "step": "后续流程",
+      "status": "WARN",
+      "details": "因文件注入失败而跳过",
+      "timestamp": "2026-04-10T14:48:43.383Z"
+    }
+  ],
+  "screenshots": [
+    "g:\\MCN Fleet\\matrix_verify_v4_01_studio.png",
+    "g:\\MCN Fleet\\matrix_verify_v4_02_upload_dialog.png",
+    "g:\\MCN Fleet\\matrix_verify_v4_03_no_file_input.png"
+  ],
+  "summary": {
+    "pass": 5,
+    "warn": 3,
+    "fail": 0
+  }
+}

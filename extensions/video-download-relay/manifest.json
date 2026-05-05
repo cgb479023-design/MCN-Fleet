@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "MCN Fleet Video Download Relay",
+  "version": "0.1.0",
+  "description": "Relays completed GeminiGen/LMArena video results back to the MCN Fleet console.",
+  "permissions": ["tabs", "storage"],
+  "host_permissions": [
+    "https://geminigen.ai/*",
+    "https://*.geminigen.ai/*",
+    "https://lmarena.ai/*",
+    "https://*.lmarena.ai/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://geminigen.ai/*",
+        "https://*.geminigen.ai/*",
+        "https://lmarena.ai/*",
+        "https://*.lmarena.ai/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["app_bridge.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["page_hook.js"],
+      "matches": [
+        "https://geminigen.ai/*",
+        "https://*.geminigen.ai/*",
+        "https://lmarena.ai/*",
+        "https://*.lmarena.ai/*"
+      ]
+    }
+  ]
+}

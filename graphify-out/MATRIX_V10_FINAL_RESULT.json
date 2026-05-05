@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-04-11T07:00:29.843Z",
+  "channelId": "UCaVJw-mQc51X8WWssI1vjbg",
+  "videoUrl": "",
+  "results": [
+    {
+      "status": "PASS",
+      "msg": "浏览器启动",
+      "time": "2026-04-11T07:00:06.516Z"
+    },
+    {
+      "status": "PASS",
+      "msg": "上传页面导航成功",
+      "time": "2026-04-11T07:00:19.651Z"
+    },
+    {
+      "status": "WARN",
+      "msg": "上传流程: page.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('text=Select files')\u001b[22m\n",
+      "time": "2026-04-11T07:00:29.842Z"
+    }
+  ],
+  "summary": {
+    "pass": 2,
+    "warn": 1,
+    "fail": 0
+  }
+}

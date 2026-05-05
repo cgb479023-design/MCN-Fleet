@@ -1,6 +1,7 @@
 import { SysLogService } from './sysLogService';
 import fs from 'fs';
 import path from 'path';
+import { getBestFallbackVideoAsset } from '../utils/fallbackVideoAsset';
 
 export class GoogleVidsService {
     /**
@@ -32,19 +33,12 @@ export class GoogleVidsService {
     }
 
     private getPhysicalFallbackAsset(channelId: string): string | null {
-        const assetDir = path.join(process.cwd(), 'assets');
-        if (!fs.existsSync(assetDir)) return null;
-
-        // Pick the first mp4 to act as the placeholder proxy for the final synthesized video
-        const mp4s = fs.readdirSync(assetDir).filter(f => f.endsWith('.mp4'));
-        if (mp4s.length > 0) {
-            return path.join(assetDir, mp4s[0]);
+        try {
+            return getBestFallbackVideoAsset();
+        } catch (error: any) {
+            SysLogService.warn(`[Google Vids] [${channelId}] No valid fallback MP4 asset available: ${error.message}`);
+            return null;
         }
-
-        // Create one if it doesn't exist just for safety
-        const dummyPath = path.join(assetDir, 'dummy_vids_export.mp4');
-        fs.writeFileSync(dummyPath, 'SIMULATED_VIDEO_DATA_V8');
-        return dummyPath;
     }
 
     private simulateDelay(ms: number): Promise<void> {

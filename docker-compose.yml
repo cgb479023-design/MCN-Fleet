@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cgb2026/mcn-fleet:latest
+    container_name: mcn_fleet_app
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - YOUTUBE_ACCESS_TOKEN=${YOUTUBE_ACCESS_TOKEN}
+      - HEADLESS=true
+    volumes:
+      - ./data:/data      # persist SQLite DB (platform.db)
+      - ./.playwright-fleet:/app/.playwright-fleet   # keep browser profile/auth
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: nouchka/sqlite3:latest
+    container_name: mcn_fleet_db
+    volumes:
+      - ./data:/data
+    command: ["sleep", "infinity"]   # keep container running, DB accessed via volume
+    restart: unless-stopped
+
+  playwright:
+    image: mcr.microsoft.com/playwright:focal
+    container_name: mcn_fleet_playwright
+    environment:
+      - PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    volumes:
+      - ./.playwright-fleet:/home/playwright/.playwright-fleet
+    entrypoint: tail -f /dev/null   # keep alive for CI jobs
+    restart: unless-stopped

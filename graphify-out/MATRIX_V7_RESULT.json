@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-04-11T06:36:23.550Z",
+  "channelId": null,
+  "results": [
+    {
+      "status": "PASS",
+      "msg": "Chromium 启动成功"
+    },
+    {
+      "status": "PASS",
+      "msg": "Cookies 注入成功"
+    },
+    {
+      "status": "PASS",
+      "msg": "YouTube 访问: https://studio.youtube.com/..."
+    },
+    {
+      "status": "WARN",
+      "msg": "未提取到频道 ID"
+    }
+  ],
+  "summary": {
+    "pass": 3,
+    "total": 4
+  }
+}

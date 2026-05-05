@@ -1,0 +1,11 @@
+ALTER TABLE manifests ADD COLUMN videoPrompt TEXT;
+ALTER TABLE manifests ADD COLUMN localVideoPath TEXT;
+ALTER TABLE manifests ADD COLUMN youtubeVideoId TEXT;
+ALTER TABLE manifests ADD COLUMN youtubeUrl TEXT;
+ALTER TABLE manifests ADD COLUMN scheduledAtUtc TEXT;
+ALTER TABLE manifests ADD COLUMN processingStatus TEXT;
+ALTER TABLE manifests ADD COLUMN ownerCommentStatus TEXT;
+ALTER TABLE manifests ADD COLUMN lastError TEXT;
+ALTER TABLE manifests ADD COLUMN lastCheckedAt INTEGER;
+ALTER TABLE manifests ADD COLUMN retryCount INTEGER DEFAULT 0;
+ALTER TABLE manifests ADD COLUMN leaseUntil INTEGER;

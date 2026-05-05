@@ -1,0 +1,1183 @@
+{
+  "communities": {
+    "0": [
+      "aiproviderfactory",
+      "arenaghostservice",
+      "askstudioagent",
+      "assetintelligence",
+      "autocommentservice",
+      "autonomousorchestrator",
+      "autorepair",
+      "autorepair_autorepair",
+      "autorepair_autorepair_repairselector",
+      "basevideogenerator",
+      "basevideogenerator_cleanup",
+      "basevideogenerator_constructor",
+      "basevideogenerator_init",
+      "basevideogenerator_interceptvideofile",
+      "basevideogenerator_savevideoasset",
+      "batch_login",
+      "batch_login_batchlogin",
+      "circuitbreaker",
+      "config",
+      "databaseservice",
+      "dccpcompiler",
+      "dccpcompiler_dccpcompiler",
+      "dccpcompiler_dccpcompiler_compile",
+      "dccpcompiler_dccpcompiler_validate",
+      "diagnose_selectors",
+      "diagnose_selectors_diagnoseselectors",
+      "dopamineservice",
+      "final_manifest",
+      "final_manifest_algorithmsovereignignition",
+      "fleetmanager",
+      "fleetmanager_test",
+      "geminigenadapter",
+      "geminigenadapter_geminigenadapter",
+      "geminigenadapter_geminigenadapter_constructor",
+      "geminigenadapter_geminigenadapter_generate",
+      "geminigenveoservice",
+      "geminighostservice",
+      "genomefitnessservice",
+      "genomeselectorservice",
+      "ghostfleet_attack",
+      "ghostfleet_attack_main",
+      "ghostfleet_attack_postcommentwithprofile",
+      "googleflowadapter",
+      "googleflowadapter_googleflowadapter",
+      "googleflowadapter_googleflowadapter_constructor",
+      "googleflowadapter_googleflowadapter_generate",
+      "googleflowservice",
+      "googlevidsadapter",
+      "googlevidsadapter_googlevidsadapter",
+      "googlevidsadapter_googlevidsadapter_constructor",
+      "googlevidsadapter_googlevidsadapter_generate",
+      "index",
+      "index_startserver",
+      "index_trace",
+      "logger",
+      "logger_log",
+      "manifestlearningservice",
+      "manifestlearningservice_manifestlearningservice",
+      "manifestlearningservice_manifestlearningservice_observepublishedmanifest",
+      "matrixuploader",
+      "migrate",
+      "migrate_runmigration",
+      "prisma_config",
+      "proxypool",
+      "ralphlooporchestrator",
+      "registerpublishplanroutes",
+      "registerpublishplanroutes_registerpublishplanroutes",
+      "registerpublishplanroutes_toutciso",
+      "responseparser",
+      "retentiongenomeservice",
+      "retentiontelemetryservice",
+      "seedanceservice",
+      "semanticdomintrospector",
+      "sensoryobserver",
+      "sensoryobserver_sensoryobserver",
+      "sensoryobserver_sensoryobserver_observe",
+      "sovereigntygate",
+      "sovereigntygate_sovereigntygate",
+      "sovereigntygate_sovereigntygate_validateipepulse",
+      "sovereignwalletservice",
+      "sovereignwalletservice_test",
+      "sshwrapper",
+      "sshwrapper_defaulthealingstrategy",
+      "sshwrapper_sshwrapper",
+      "stealthprofile",
+      "stealthprofile_stealthprofile",
+      "stealthprofile_stealthprofile_generate",
+      "stealthprofile_stealthprofile_getinjectionscript",
+      "strategyrouter",
+      "strategyrouter_strategyrouter",
+      "strategyrouter_strategyrouter_decide",
+      "strategyrouter_test",
+      "stress_test_v8",
+      "stress_test_v8_runv8stresstest",
+      "syslogservice",
+      "test_ghost_engine",
+      "test_ghost_engine_testghostengine",
+      "test_ghost_failover",
+      "test_ghost_failover_testfailover",
+      "test_ipe_signal",
+      "test_ralph_loop",
+      "test_ralph_loop_testralphloop",
+      "test_viral_evolution",
+      "test_viral_evolution_testpatch",
+      "test_xyq_live",
+      "test_xyq_live_testxyqlive",
+      "trendcontextservice",
+      "trendscraperservice",
+      "trendscraperservice_trendscraperservice",
+      "trendscraperservice_trendscraperservice_gettoptrendingtitles",
+      "verify_meta_agent",
+      "videogenerationservice",
+      "videogenerationservice_videogenerationservice",
+      "videogenerationservice_videogenerationservice_generatevideo",
+      "videopromptsanitizer",
+      "videopromptsanitizer_videopromptsanitizer",
+      "videopromptsanitizer_videopromptsanitizer_sanitize",
+      "viralevolutionservice",
+      "viralgeneticservice",
+      "vitest_config",
+      "webghostengine",
+      "webghostengine_cleanup",
+      "webghostengine_constructor",
+      "webghostengine_executeprompt",
+      "webghostengine_executewithretry",
+      "webghostengine_init",
+      "webghostengine_resetcontext",
+      "webghostengine_syncprofilefromsourceifneeded",
+      "xiaoyunqueadapter",
+      "youtubesyncworker"
+    ],
+    "1": [
+      "e2e_full_pipeline",
+      "e2e_full_pipeline_clearactivemanifestqueue",
+      "e2e_full_pipeline_compactstate",
+      "e2e_full_pipeline_ensuredir",
+      "e2e_full_pipeline_fetchjson",
+      "e2e_full_pipeline_generateplan",
+      "e2e_full_pipeline_getplanmap",
+      "e2e_full_pipeline_hasforbiddenmarker",
+      "e2e_full_pipeline_hasgenefitness",
+      "e2e_full_pipeline_hasretentionsnapshot",
+      "e2e_full_pipeline_healthcheck",
+      "e2e_full_pipeline_isdone",
+      "e2e_full_pipeline_isfailed",
+      "e2e_full_pipeline_islikelylocalorfallbackpath",
+      "e2e_full_pipeline_loadmanifestauditmap",
+      "e2e_full_pipeline_log",
+      "e2e_full_pipeline_main",
+      "e2e_full_pipeline_normalize",
+      "e2e_full_pipeline_nowiso",
+      "e2e_full_pipeline_openfallbackdb",
+      "e2e_full_pipeline_openwritabledb",
+      "e2e_full_pipeline_readboolenv",
+      "e2e_full_pipeline_sleep",
+      "e2e_full_pipeline_validatenofallbackartifacts",
+      "e2e_full_pipeline_validatestrictrealenvseal",
+      "e2e_full_pipeline_waitforlearningcompletion"
+    ],
+    "2": [
+      "googletrendsadapter",
+      "googletrendsadapter_googletrendsadapter",
+      "googletrendsadapter_googletrendsadapter_clearcache",
+      "googletrendsadapter_googletrendsadapter_fetchfromrss",
+      "googletrendsadapter_googletrendsadapter_fetchtrends",
+      "googletrendsadapter_googletrendsadapter_normalizescore",
+      "googletrendsadapter_googletrendsadapter_parsersstotrends",
+      "trendaggregator",
+      "trendaggregator_test",
+      "trendaggregator_trendaggregator",
+      "trendaggregator_trendaggregator_aggregatetrends",
+      "trendaggregator_trendaggregator_constructor",
+      "trendaggregator_trendaggregator_extractkeywords",
+      "trendaggregator_trendaggregator_generatecontentsuggestions",
+      "trendaggregator_trendaggregator_getpredictionaccuracy",
+      "trendaggregator_trendaggregator_normalizeandaggregate",
+      "trendaggregator_trendaggregator_recordfeedback",
+      "types",
+      "youtubeadapter",
+      "youtubeadapter_youtubeadapter",
+      "youtubeadapter_youtubeadapter_clearcache",
+      "youtubeadapter_youtubeadapter_constructor",
+      "youtubeadapter_youtubeadapter_fetchfromapi",
+      "youtubeadapter_youtubeadapter_fetchtrends",
+      "youtubeadapter_youtubeadapter_normalizescore"
+    ],
+    "3": [
+      "xiaoyunqueadapter_xiaoyunqueadapter",
+      "xiaoyunqueadapter_xiaoyunqueadapter_assertgenerationsurface",
+      "xiaoyunqueadapter_xiaoyunqueadapter_buildvideoprompt",
+      "xiaoyunqueadapter_xiaoyunqueadapter_capturesemanticdiagnostics",
+      "xiaoyunqueadapter_xiaoyunqueadapter_constructor",
+      "xiaoyunqueadapter_xiaoyunqueadapter_downloadvideofallback",
+      "xiaoyunqueadapter_xiaoyunqueadapter_ensurecreationworkspace",
+      "xiaoyunqueadapter_xiaoyunqueadapter_ensureseedancefeatureworkspace",
+      "xiaoyunqueadapter_xiaoyunqueadapter_fetchvideoviapage",
+      "xiaoyunqueadapter_xiaoyunqueadapter_generate",
+      "xiaoyunqueadapter_xiaoyunqueadapter_hasprompteditor",
+      "xiaoyunqueadapter_xiaoyunqueadapter_injectprompt",
+      "xiaoyunqueadapter_xiaoyunqueadapter_inspectgenerationsurface",
+      "xiaoyunqueadapter_xiaoyunqueadapter_navigatetohome",
+      "xiaoyunqueadapter_xiaoyunqueadapter_navigatewithsemanticready",
+      "xiaoyunqueadapter_xiaoyunqueadapter_resolvegeneratedvideosource",
+      "xiaoyunqueadapter_xiaoyunqueadapter_resolvepromptselector",
+      "xiaoyunqueadapter_xiaoyunqueadapter_selectcreationmode",
+      "xiaoyunqueadapter_xiaoyunqueadapter_semanticclick",
+      "xiaoyunqueadapter_xiaoyunqueadapter_semanticwait",
+      "xiaoyunqueadapter_xiaoyunqueadapter_sendintegratedagentcorrection",
+      "xiaoyunqueadapter_xiaoyunqueadapter_startfreshconversation",
+      "xiaoyunqueadapter_xiaoyunqueadapter_tryopengeneratedartifactpreview",
+      "xiaoyunqueadapter_xiaoyunqueadapter_tryselectseedancemode"
+    ],
+    "4": [
+      "apiservice",
+      "apiservice_apiservice",
+      "apiservice_apiservice_get",
+      "apiservice_apiservice_post",
+      "apiservice_apiservice_request",
+      "fleetdashboard",
+      "fleetdashboard_fetchfailureimmunity",
+      "fleetdashboard_fetchgenomeranking",
+      "fleetdashboard_fetchprunedgenes",
+      "fleetdashboard_fetchretention",
+      "fleetdashboard_fetchstatus",
+      "fleetdashboard_handleaddnode",
+      "fleetdashboard_renderlifecyclestep",
+      "ignitepanel",
+      "ignitepanel_ignitepanel",
+      "lineagetree",
+      "publishplan",
+      "publishplan_fetchplan",
+      "usetelemetry",
+      "usetelemetry_usetelemetry"
+    ],
+    "5": [
+      "databaseservice_databaseservice",
+      "databaseservice_databaseservice_ensurecolumn",
+      "databaseservice_databaseservice_getinstance",
+      "databaseservice_databaseservice_initschema",
+      "databaseservice_databaseservice_migratefromjson",
+      "retentiontelemetryservice_retentiontelemetryservice",
+      "retentiontelemetryservice_retentiontelemetryservice_clamp",
+      "retentiontelemetryservice_retentiontelemetryservice_getlatestsnapshot",
+      "retentiontelemetryservice_retentiontelemetryservice_recordsnapshot",
+      "trendsensor",
+      "trendsensor_trendsensor",
+      "trendsensor_trendsensor_extractvideotitles",
+      "trendsensor_trendsensor_gettrendingkeywords",
+      "youtubesyncworker_youtubesyncworker",
+      "youtubesyncworker_youtubesyncworker_getclient",
+      "youtubesyncworker_youtubesyncworker_start",
+      "youtubesyncworker_youtubesyncworker_stop",
+      "youtubesyncworker_youtubesyncworker_tick"
+    ],
+    "6": [
+      "seedanceservice_seedanceservice",
+      "seedanceservice_seedanceservice_assertmodelanding",
+      "seedanceservice_seedanceservice_cleanup",
+      "seedanceservice_seedanceservice_clickgenerate",
+      "seedanceservice_seedanceservice_configuresettings",
+      "seedanceservice_seedanceservice_constructor",
+      "seedanceservice_seedanceservice_downloadresult",
+      "seedanceservice_seedanceservice_ensureloggedin",
+      "seedanceservice_seedanceservice_generatevideo",
+      "seedanceservice_seedanceservice_handlecaptcha",
+      "seedanceservice_seedanceservice_init",
+      "seedanceservice_seedanceservice_inputprompt",
+      "seedanceservice_seedanceservice_isnavigationinterruption",
+      "seedanceservice_seedanceservice_safeevaluate",
+      "seedanceservice_seedanceservice_tryrecovergeneratorlanding",
+      "seedanceservice_seedanceservice_waitforgeneration",
+      "seedanceservice_seedanceservice_waitforsettledpage"
+    ],
+    "7": [
+      "autonomousorchestrator_autonomousorchestrator",
+      "autonomousorchestrator_autonomousorchestrator_broadcastpulse",
+      "autonomousorchestrator_autonomousorchestrator_calculatecooldown",
+      "autonomousorchestrator_autonomousorchestrator_getchannelcooldownremaining",
+      "autonomousorchestrator_autonomousorchestrator_isprovidercoolingdown",
+      "autonomousorchestrator_autonomousorchestrator_logprogress",
+      "autonomousorchestrator_autonomousorchestrator_monitorfleet",
+      "autonomousorchestrator_autonomousorchestrator_monitorschedules",
+      "autonomousorchestrator_autonomousorchestrator_neuralloop",
+      "autonomousorchestrator_autonomousorchestrator_pauseafterfailure",
+      "autonomousorchestrator_autonomousorchestrator_resumewill",
+      "autonomousorchestrator_autonomousorchestrator_shouldcooldownprovider",
+      "autonomousorchestrator_autonomousorchestrator_sleep",
+      "autonomousorchestrator_autonomousorchestrator_start",
+      "autonomousorchestrator_autonomousorchestrator_stop",
+      "autonomousorchestrator_autonomousorchestrator_triggermetaagentmutation"
+    ],
+    "8": [
+      "e2e_web_workflows",
+      "e2e_web_workflows_captureapi",
+      "e2e_web_workflows_dumpdiagnostics",
+      "e2e_web_workflows_ensuredir",
+      "e2e_web_workflows_ensureigniteready",
+      "e2e_web_workflows_main",
+      "e2e_web_workflows_parseresponsebody",
+      "e2e_web_workflows_semanticclick",
+      "e2e_web_workflows_stamp",
+      "e2e_web_workflows_verifyaddnode",
+      "e2e_web_workflows_verifyfleetview",
+      "e2e_web_workflows_verifygenerateplan",
+      "e2e_web_workflows_verifylanding",
+      "e2e_web_workflows_verifyplanview",
+      "e2e_web_workflows_waitforapi"
+    ],
+    "9": [
+      "geminigenveoservice_geminigenveoservice",
+      "geminigenveoservice_geminigenveoservice_cleanup",
+      "geminigenveoservice_geminigenveoservice_clickgenerate",
+      "geminigenveoservice_geminigenveoservice_constructor",
+      "geminigenveoservice_geminigenveoservice_downloadresult",
+      "geminigenveoservice_geminigenveoservice_ensureloggedin",
+      "geminigenveoservice_geminigenveoservice_generatevideo",
+      "geminigenveoservice_geminigenveoservice_handleturnstile",
+      "geminigenveoservice_geminigenveoservice_init",
+      "geminigenveoservice_geminigenveoservice_inputprompt",
+      "geminigenveoservice_geminigenveoservice_isnavigationinterruption",
+      "geminigenveoservice_geminigenveoservice_safeevaluate",
+      "geminigenveoservice_geminigenveoservice_selectmodel",
+      "geminigenveoservice_geminigenveoservice_waitforgeneration",
+      "geminigenveoservice_geminigenveoservice_waitforsettledpage"
+    ],
+    "10": [
+      "responseparser_responseparser",
+      "responseparser_responseparser_asstructured",
+      "responseparser_responseparser_extractsections",
+      "responseparser_responseparser_fixcommonjsonissues",
+      "responseparser_responseparser_normalizestructuredcontent",
+      "responseparser_responseparser_parse",
+      "responseparser_responseparser_parsestructuredcontent",
+      "responseparser_responseparser_sanitizerawtext",
+      "responseparser_responseparser_sanitizestringfield",
+      "responseparser_responseparser_trycleanupextraction",
+      "responseparser_responseparser_trycodeblockextraction",
+      "responseparser_responseparser_trydirectparse",
+      "responseparser_responseparser_tryoutermostbraces",
+      "responseparser_responseparser_trypartialplanextraction",
+      "responseparser_responseparser_validatehook"
+    ],
+    "11": [
+      "sorter",
+      "sorter_addsearchbox",
+      "sorter_addsortindicators",
+      "sorter_enableui",
+      "sorter_getnthcolumn",
+      "sorter_gettable",
+      "sorter_gettablebody",
+      "sorter_gettableheader",
+      "sorter_loadcolumns",
+      "sorter_loaddata",
+      "sorter_loadrowdata",
+      "sorter_onfilterinput",
+      "sorter_removesortindicators",
+      "sorter_sortbyindex"
+    ],
+    "12": [
+      "proxypool_proxypool",
+      "proxypool_proxypool_assignclashnodeforprofile",
+      "proxypool_proxypool_autodetectclashapi",
+      "proxypool_proxypool_constructor",
+      "proxypool_proxypool_fetchclashnodes",
+      "proxypool_proxypool_getplaywrightproxy",
+      "proxypool_proxypool_isclashready",
+      "proxypool_proxypool_istunmode",
+      "proxypool_proxypool_loadclashconfig",
+      "proxypool_proxypool_loadproxies",
+      "proxypool_proxypool_save",
+      "proxypool_proxypool_size",
+      "proxypool_proxypool_switchclashnode"
+    ],
+    "13": [
+      "askstudioagent_askstudioagent",
+      "askstudioagent_askstudioagent_buildfallbackplan",
+      "askstudioagent_askstudioagent_constructor",
+      "askstudioagent_askstudioagent_ensureaskaisurface",
+      "askstudioagent_askstudioagent_extractresponsefromdialog",
+      "askstudioagent_askstudioagent_getsemantic",
+      "askstudioagent_askstudioagent_hasaskaisurface",
+      "askstudioagent_askstudioagent_injectpromptviaui",
+      "askstudioagent_askstudioagent_interact",
+      "askstudioagent_askstudioagent_isloginwall",
+      "askstudioagent_askstudioagent_readaskstudiodialogtext",
+      "askstudioagent_askstudioagent_shouldallowfallback",
+      "askstudioagent_askstudioagent_waitforaskstudioresponse"
+    ],
+    "14": [
+      "googleflowservice_googleflowservice",
+      "googleflowservice_googleflowservice_buildprompt",
+      "googleflowservice_googleflowservice_cleanup",
+      "googleflowservice_googleflowservice_constructor",
+      "googleflowservice_googleflowservice_downloadvideo",
+      "googleflowservice_googleflowservice_generatevideo",
+      "googleflowservice_googleflowservice_init",
+      "googleflowservice_googleflowservice_inputprompt",
+      "googleflowservice_googleflowservice_isnavigationinterruption",
+      "googleflowservice_googleflowservice_safeevaluate",
+      "googleflowservice_googleflowservice_tryclickbytext",
+      "googleflowservice_googleflowservice_waitforgeneration",
+      "googleflowservice_googleflowservice_waitforsettledpage"
+    ],
+    "15": [
+      "dev_server",
+      "dev_server_get_descendantpids",
+      "dev_server_get_listeningpids",
+      "dev_server_get_serverpid",
+      "dev_server_is_healthy",
+      "dev_server_is_portlistening",
+      "dev_server_is_processalive",
+      "dev_server_resolve_devcommand",
+      "dev_server_resolve_serverpid",
+      "dev_server_show_status",
+      "dev_server_start_devserver",
+      "dev_server_stop_devserver"
+    ],
+    "16": [
+      "fallbackvideoasset",
+      "fallbackvideoasset_getbestfallbackvideoasset",
+      "fallbackvideoasset_lookslikemp4",
+      "googlevidsservice",
+      "googlevidsservice_googlevidsservice",
+      "googlevidsservice_googlevidsservice_arrangefinalvideo",
+      "googlevidsservice_googlevidsservice_getphysicalfallbackasset",
+      "googlevidsservice_googlevidsservice_simulatedelay",
+      "veoapidirectadapter",
+      "veoapidirectadapter_veoapidirectadapter",
+      "veoapidirectadapter_veoapidirectadapter_constructor",
+      "veoapidirectadapter_veoapidirectadapter_generate"
+    ],
+    "17": [
+      "prettify",
+      "prettify_a",
+      "prettify_b",
+      "prettify_c",
+      "prettify_d",
+      "prettify_g",
+      "prettify_i",
+      "prettify_k",
+      "prettify_o",
+      "prettify_q",
+      "prettify_y"
+    ],
+    "18": [
+      "aev_diagnosis",
+      "aev_diagnosis_generatefinalreport",
+      "aev_diagnosis_rundiagnosis",
+      "aevengine",
+      "aevengine_aevengine",
+      "aevengine_aevengine_calculate",
+      "aevscraper",
+      "aevscraper_aevscraper",
+      "aevscraper_aevscraper_extractchannelmetrics",
+      "aevscraper_aevscraper_navigatetoanalytics",
+      "test_tsx_aev"
+    ],
+    "19": [
+      "fleetmanager_fleetmanager",
+      "fleetmanager_fleetmanager_computesurvivaltier",
+      "fleetmanager_fleetmanager_constructor",
+      "fleetmanager_fleetmanager_getchannels",
+      "fleetmanager_fleetmanager_getprofilepath",
+      "fleetmanager_fleetmanager_getsurvivaltier",
+      "fleetmanager_fleetmanager_initializefleetdirectory",
+      "fleetmanager_fleetmanager_resuscitatechannel",
+      "fleetmanager_fleetmanager_savechannels",
+      "fleetmanager_fleetmanager_updatechannelstatus",
+      "fleetmanager_fleetmanager_updatesoul"
+    ],
+    "20": [
+      "geminighostservice_geminighostservice",
+      "geminighostservice_geminighostservice_assertnotblocked",
+      "geminighostservice_geminighostservice_constructor",
+      "geminighostservice_geminighostservice_ensureconversationready",
+      "geminighostservice_geminighostservice_interact",
+      "geminighostservice_geminighostservice_isgenerationinflight",
+      "geminighostservice_geminighostservice_normalizetext",
+      "geminighostservice_geminighostservice_resolveinputselector",
+      "geminighostservice_geminighostservice_waitforlatestresponselocator",
+      "geminighostservice_geminighostservice_waitforresponsetostabilize"
+    ],
+    "21": [
+      "syslogservice_syslogservice",
+      "syslogservice_syslogservice_critical",
+      "syslogservice_syslogservice_debug",
+      "syslogservice_syslogservice_error",
+      "syslogservice_syslogservice_info",
+      "syslogservice_syslogservice_log",
+      "syslogservice_syslogservice_media",
+      "syslogservice_syslogservice_safeconsolewrite",
+      "syslogservice_syslogservice_setwebsocketserver",
+      "syslogservice_syslogservice_warn"
+    ],
+    "22": [
+      "channel_repository",
+      "channel_repository_channelrepository",
+      "channel_repository_channelrepository_constructor",
+      "channel_repository_channelrepository_create",
+      "channel_repository_channelrepository_delete",
+      "channel_repository_channelrepository_findall",
+      "channel_repository_channelrepository_findbyid",
+      "channel_repository_channelrepository_update",
+      "interfaces"
+    ],
+    "23": [
+      "autocommentservice_autocommentservice",
+      "autocommentservice_autocommentservice_asbool",
+      "autocommentservice_autocommentservice_attemptpincomment",
+      "autocommentservice_autocommentservice_getsemantic",
+      "autocommentservice_autocommentservice_postinitialcomments",
+      "autocommentservice_autocommentservice_semanticclick",
+      "autocommentservice_autocommentservice_semanticfill",
+      "autocommentservice_autocommentservice_semanticwait",
+      "autocommentservice_autocommentservice_shouldsimulateghostcomment"
+    ],
+    "24": [
+      "retentiongenomeservice_retentiongenomeservice",
+      "retentiongenomeservice_retentiongenomeservice_applyfailuremutation",
+      "retentiongenomeservice_retentiongenomeservice_clamp",
+      "retentiongenomeservice_retentiongenomeservice_compiledirective",
+      "retentiongenomeservice_retentiongenomeservice_creategenome",
+      "retentiongenomeservice_retentiongenomeservice_estimateburstiness",
+      "retentiongenomeservice_retentiongenomeservice_evolvegenome",
+      "retentiongenomeservice_retentiongenomeservice_expandkeywordcluster",
+      "retentiongenomeservice_retentiongenomeservice_scorecurve"
+    ],
+    "25": [
+      "matrixuploader_matrixuploader",
+      "matrixuploader_matrixuploader_cleanup",
+      "matrixuploader_matrixuploader_constructor",
+      "matrixuploader_matrixuploader_extractvideourl",
+      "matrixuploader_matrixuploader_init",
+      "matrixuploader_matrixuploader_parsevideoid",
+      "matrixuploader_matrixuploader_uploadandignite",
+      "matrixuploader_matrixuploader_uploadvideo"
+    ],
+    "26": [
+      "e2e_local_smoke",
+      "e2e_local_smoke_dumpdiagnostics",
+      "e2e_local_smoke_ensuredir",
+      "e2e_local_smoke_gotowithfallback",
+      "e2e_local_smoke_iskeepopenenabled",
+      "e2e_local_smoke_launchbrowser",
+      "e2e_local_smoke_run",
+      "e2e_local_smoke_semanticclickgenerate"
+    ],
+    "27": [
+      "loop",
+      "loop_calculatecooldown",
+      "loop_getsoul",
+      "loop_gettrendingtopics",
+      "loop_isalive",
+      "loop_neuralloop",
+      "loop_sleep",
+      "loop_updatememory"
+    ],
+    "28": [
+      "semanticdomintrospector_semanticdomintrospector",
+      "semanticdomintrospector_semanticdomintrospector_capturediagnostics",
+      "semanticdomintrospector_semanticdomintrospector_click",
+      "semanticdomintrospector_semanticdomintrospector_constructor",
+      "semanticdomintrospector_semanticdomintrospector_fill",
+      "semanticdomintrospector_semanticdomintrospector_resolvelocator",
+      "semanticdomintrospector_semanticdomintrospector_trywithintrospection",
+      "semanticdomintrospector_semanticdomintrospector_waitvisible"
+    ],
+    "29": [
+      "test_gui",
+      "test_gui_captureconsoleerrors",
+      "test_gui_runtests",
+      "test_gui_sleep",
+      "test_gui_verifyfleetdashboard",
+      "test_gui_verifyignitepanel",
+      "test_gui_verifypublishplan"
+    ],
+    "30": [
+      "sovereignwalletservice_sovereignwalletservice",
+      "sovereignwalletservice_sovereignwalletservice_checkgasforaction",
+      "sovereignwalletservice_sovereignwalletservice_constructor",
+      "sovereignwalletservice_sovereignwalletservice_emergencyfund",
+      "sovereignwalletservice_sovereignwalletservice_ensurewalletexists",
+      "sovereignwalletservice_sovereignwalletservice_getaddress",
+      "sovereignwalletservice_sovereignwalletservice_recordrevenue"
+    ],
+    "31": [
+      "viralevolutionservice_viralevolutionservice",
+      "viralevolutionservice_viralevolutionservice_constructor",
+      "viralevolutionservice_viralevolutionservice_extractjsonobject",
+      "viralevolutionservice_viralevolutionservice_normalizescore",
+      "viralevolutionservice_viralevolutionservice_parsepredictionscores",
+      "viralevolutionservice_viralevolutionservice_predictviralpotential",
+      "viralevolutionservice_viralevolutionservice_proposeevolvedstrategy"
+    ],
+    "32": [
+      "ralphlooporchestrator_ralphlooporchestrator",
+      "ralphlooporchestrator_ralphlooporchestrator_igniteasync",
+      "ralphlooporchestrator_ralphlooporchestrator_start",
+      "ralphlooporchestrator_ralphlooporchestrator_stop",
+      "ralphlooporchestrator_ralphlooporchestrator_tick",
+      "ralphlooporchestrator_ralphlooporchestrator_uploadasync"
+    ],
+    "33": [
+      "auto_login",
+      "auto_login_base32decode",
+      "auto_login_generatetotp",
+      "auto_login_hmacsha1",
+      "auto_login_loginaccount",
+      "auto_login_main"
+    ],
+    "34": [
+      "ignite_and_observe",
+      "ignite_and_observe_main",
+      "ignite_and_observe_observemetrics",
+      "ignite_and_observe_pinfirstcomment",
+      "ignite_and_observe_postcomment",
+      "ignite_and_observe_smartclick"
+    ],
+    "35": [
+      "verify_all_auth",
+      "verify_all_auth_ensuredir",
+      "verify_all_auth_isunauthorizedurl",
+      "verify_all_auth_main",
+      "verify_all_auth_stamp",
+      "verify_all_auth_verifyprofile"
+    ],
+    "36": [
+      "dopamineservice_dopamineservice",
+      "dopamineservice_dopamineservice_auditqualitygate",
+      "dopamineservice_dopamineservice_deployghostfleet",
+      "dopamineservice_dopamineservice_generatelethalcontent",
+      "dopamineservice_dopamineservice_monitorviralloop",
+      "dopamineservice_dopamineservice_validateminimumcontentshape"
+    ],
+    "37": [
+      "genomefitnessservice_genomefitnessservice",
+      "genomefitnessservice_genomefitnessservice_classifystatus",
+      "genomefitnessservice_genomefitnessservice_getfitnessmap",
+      "genomefitnessservice_genomefitnessservice_getrecentfailuresummary",
+      "genomefitnessservice_genomefitnessservice_inferfailurereasons",
+      "genomefitnessservice_genomefitnessservice_recordoutcome"
+    ],
+    "38": [
+      "genomeselectorservice_genomeselectorservice",
+      "genomeselectorservice_genomeselectorservice_freshnessscore",
+      "genomeselectorservice_genomeselectorservice_keywordoverlapscore",
+      "genomeselectorservice_genomeselectorservice_normalize",
+      "genomeselectorservice_genomeselectorservice_pickbestgene",
+      "genomeselectorservice_genomeselectorservice_rankgenes"
+    ],
+    "39": [
+      "ghostcommenter",
+      "ghostcommenter_ghostcommenter",
+      "ghostcommenter_ghostcommenter_constructor",
+      "ghostcommenter_ghostcommenter_dispatchswarm",
+      "ghostcommenter_ghostcommenter_executeghostaction",
+      "ghostcommenter_ghostcommenter_loadaccounts"
+    ],
+    "40": [
+      "trendcontextservice_trendcontextservice",
+      "trendcontextservice_trendcontextservice_buildsummary",
+      "trendcontextservice_trendcontextservice_estimatealignment",
+      "trendcontextservice_trendcontextservice_getcontext",
+      "trendcontextservice_trendcontextservice_gettrendreport",
+      "trendcontextservice_trendcontextservice_normalize"
+    ],
+    "41": [
+      "block_navigation",
+      "block_navigation_gotonext",
+      "block_navigation_gotoprevious",
+      "block_navigation_makecurrent",
+      "block_navigation_toggleclass"
+    ],
+    "42": [
+      "verify_strict_real_profiles",
+      "verify_strict_real_profiles_ensuredir",
+      "verify_strict_real_profiles_main",
+      "verify_strict_real_profiles_stamp",
+      "verify_strict_real_profiles_verifyprofile"
+    ],
+    "43": [
+      "arenaghostservice_arenaghostservice",
+      "arenaghostservice_arenaghostservice_assertnotblocked",
+      "arenaghostservice_arenaghostservice_constructor",
+      "arenaghostservice_arenaghostservice_interact",
+      "arenaghostservice_arenaghostservice_switchtodirectchat"
+    ],
+    "44": [
+      "assetintelligence_assetintelligence",
+      "assetintelligence_assetintelligence_constructor",
+      "assetintelligence_assetintelligence_generatefallbackasset",
+      "assetintelligence_assetintelligence_markasused",
+      "assetintelligence_assetintelligence_pickoptimalasset"
+    ],
+    "45": [
+      "circuitbreaker_circuitbreaker",
+      "circuitbreaker_circuitbreaker_constructor",
+      "circuitbreaker_circuitbreaker_execute",
+      "circuitbreaker_circuitbreaker_onfailure",
+      "circuitbreaker_circuitbreaker_onsuccess"
+    ],
+    "46": [
+      "viralgeneticservice_viralgeneticservice",
+      "viralgeneticservice_viralgeneticservice_constructor",
+      "viralgeneticservice_viralgeneticservice_extractandinject",
+      "viralgeneticservice_viralgeneticservice_getbestgene",
+      "viralgeneticservice_viralgeneticservice_getgenes"
+    ],
+    "47": [
+      "diag_askstudio_surface",
+      "diag_askstudio_surface_ensuredir",
+      "diag_askstudio_surface_main",
+      "diag_askstudio_surface_snapshot"
+    ],
+    "48": [
+      "xyq_standalone",
+      "xyq_standalone_log",
+      "xyq_standalone_main",
+      "xyq_standalone_screenshot"
+    ],
+    "49": [
+      "aiproviderfactory_aiproviderfactory",
+      "aiproviderfactory_aiproviderfactory_cleanupall",
+      "aiproviderfactory_aiproviderfactory_executewithfailover",
+      "aiproviderfactory_aiproviderfactory_getprovider"
+    ],
+    "50": [
+      "geminigenservice",
+      "geminigenservice_geminigenservice",
+      "geminigenservice_geminigenservice_compositescenesandaudio",
+      "geminigenservice_geminigenservice_simulatedelay"
+    ],
+    "51": [
+      "veoservice",
+      "veoservice_veoservice",
+      "veoservice_veoservice_simulatedelay",
+      "veoservice_veoservice_synthesizeclips"
+    ],
+    "52": [
+      "platform_login",
+      "platform_login_main",
+      "platform_login_openplatform"
+    ],
+    "53": [
+      "protocol_audit",
+      "protocol_audit_check",
+      "protocol_audit_runaudit"
+    ],
+    "54": [
+      "test_gene_lifecycle",
+      "test_gene_lifecycle_assert",
+      "test_gene_lifecycle_run"
+    ],
+    "55": [
+      "test_resilience",
+      "test_resilience_assert",
+      "test_resilience_run"
+    ],
+    "56": [
+      "test_survival_tier",
+      "test_survival_tier_assert",
+      "test_survival_tier_run"
+    ],
+    "57": [
+      "upload_short",
+      "upload_short_main",
+      "upload_short_waitforuploadcomplete"
+    ],
+    "58": [
+      "verify_all",
+      "verify_all_write_result",
+      "verify_all_write_section"
+    ],
+    "59": [
+      "verify_db",
+      "verify_db_log",
+      "verify_db_run"
+    ],
+    "60": [
+      "vite_config",
+      "vite_config_manualchunks"
+    ],
+    "61": [
+      "diagnose_v8",
+      "diagnose_v8_run"
+    ],
+    "62": [
+      "diag_askstudio_isolated",
+      "diag_askstudio_isolated_main"
+    ],
+    "63": [
+      "e2e_full",
+      "e2e_full_invoke_step"
+    ],
+    "64": [
+      "e2e_smoke",
+      "e2e_smoke_invoke_step"
+    ],
+    "65": [
+      "evolve_server",
+      "evolve_server_startandverify"
+    ],
+    "66": [
+      "fix_and_ignite",
+      "fix_and_ignite_main"
+    ],
+    "67": [
+      "interactive_dom_explorer",
+      "interactive_dom_explorer_interactivedomexplorer"
+    ],
+    "68": [
+      "login_askstudio",
+      "login_askstudio_main"
+    ],
+    "69": [
+      "login_karen",
+      "login_karen_loginkaren"
+    ],
+    "70": [
+      "simple_browser_test",
+      "simple_browser_test_test"
+    ],
+    "71": [
+      "verify_askstudio_auth",
+      "verify_askstudio_auth_main"
+    ],
+    "72": [
+      "verify_auth",
+      "verify_auth_verifyauth"
+    ],
+    "73": [
+      "verify_browser_launch",
+      "verify_browser_launch_verifybrowserlaunch"
+    ],
+    "74": [
+      "verify_ignition",
+      "verify_ignition_verifyignitionui"
+    ],
+    "75": [
+      "verify_matrix_env",
+      "verify_matrix_env_check"
+    ],
+    "76": [
+      "verify_upload_flow",
+      "verify_upload_flow_verifyuploadflow"
+    ],
+    "77": [
+      "verify_upload_flow_v10",
+      "verify_upload_flow_v10_verify"
+    ],
+    "78": [
+      "verify_upload_flow_v11",
+      "verify_upload_flow_v11_verify"
+    ],
+    "79": [
+      "verify_upload_flow_v12",
+      "verify_upload_flow_v12_verify"
+    ],
+    "80": [
+      "verify_upload_flow_v13",
+      "verify_upload_flow_v13_verify"
+    ],
+    "81": [
+      "verify_upload_flow_v2",
+      "verify_upload_flow_v2_verifyuploadflow"
+    ],
+    "82": [
+      "verify_upload_flow_v3",
+      "verify_upload_flow_v3_verifyuploadflow"
+    ],
+    "83": [
+      "verify_upload_flow_v4",
+      "verify_upload_flow_v4_verifyuploadflow"
+    ],
+    "84": [
+      "verify_upload_flow_v5",
+      "verify_upload_flow_v5_verifyuploadflow"
+    ],
+    "85": [
+      "verify_upload_flow_v6",
+      "verify_upload_flow_v6_quickverify"
+    ],
+    "86": [
+      "verify_upload_flow_v7",
+      "verify_upload_flow_v7_verify"
+    ],
+    "87": [
+      "verify_upload_flow_v8",
+      "verify_upload_flow_v8_verify"
+    ],
+    "88": [
+      "verify_upload_flow_v9",
+      "verify_upload_flow_v9_verify"
+    ],
+    "89": [
+      "app",
+      "app_app"
+    ],
+    "90": [
+      "test_engine",
+      "test_engine_testengine"
+    ],
+    "91": [
+      "test_trend",
+      "test_trend_test"
+    ],
+    "92": [
+      "check_results"
+    ],
+    "93": [
+      "generate_dna_capsule"
+    ],
+    "94": [
+      "playwright_config"
+    ],
+    "95": [
+      "run_graphify"
+    ],
+    "96": [
+      "synapse_verify"
+    ],
+    "97": [
+      "test_generate"
+    ],
+    "98": [
+      "test_tsx"
+    ],
+    "99": [
+      "check_env"
+    ],
+    "100": [
+      "check_states"
+    ],
+    "101": [
+      "debug_install"
+    ],
+    "102": [
+      "diagnose_v7"
+    ],
+    "103": [
+      "fleet_commander"
+    ],
+    "104": [
+      "force_activate"
+    ],
+    "105": [
+      "health_check"
+    ],
+    "106": [
+      "ignite_war_room"
+    ],
+    "107": [
+      "install_playwright"
+    ],
+    "108": [
+      "test_db"
+    ],
+    "109": [
+      "main"
+    ],
+    "110": [
+      "vite_env_d"
+    ],
+    "111": [
+      "frontend_spec"
+    ],
+    "112": [
+      "api_test"
+    ],
+    "113": [
+      "vph_radar_core"
+    ]
+  },
+  "cohesion": {
+    "0": 0.03,
+    "1": 0.16,
+    "2": 0.1,
+    "3": 0.21,
+    "4": 0.11,
+    "5": 0.14,
+    "6": 0.28,
+    "7": 0.26,
+    "8": 0.31,
+    "9": 0.26,
+    "10": 0.28,
+    "11": 0.27,
+    "12": 0.21,
+    "13": 0.31,
+    "14": 0.29,
+    "15": 0.41,
+    "16": 0.21,
+    "17": 0.35,
+    "18": 0.2,
+    "19": 0.25,
+    "20": 0.44,
+    "21": 0.4,
+    "22": 0.22,
+    "23": 0.53,
+    "24": 0.33,
+    "25": 0.32,
+    "26": 0.5,
+    "27": 0.46,
+    "28": 0.43,
+    "29": 0.52,
+    "30": 0.48,
+    "31": 0.43,
+    "32": 0.53,
+    "33": 0.6,
+    "34": 0.67,
+    "35": 0.6,
+    "36": 0.47,
+    "37": 0.47,
+    "38": 0.4,
+    "39": 0.47,
+    "40": 0.6,
+    "41": 0.7,
+    "42": 0.8,
+    "43": 0.6,
+    "44": 0.6,
+    "45": 0.6,
+    "46": 0.5,
+    "47": 1.0,
+    "48": 0.83,
+    "49": 0.67,
+    "50": 0.67,
+    "51": 0.67,
+    "52": 1.0,
+    "53": 1.0,
+    "54": 1.0,
+    "55": 1.0,
+    "56": 1.0,
+    "57": 1.0,
+    "58": 0.67,
+    "59": 1.0,
+    "60": 1.0,
+    "61": 1.0,
+    "62": 1.0,
+    "63": 1.0,
+    "64": 1.0,
+    "65": 1.0,
+    "66": 1.0,
+    "67": 1.0,
+    "68": 1.0,
+    "69": 1.0,
+    "70": 1.0,
+    "71": 1.0,
+    "72": 1.0,
+    "73": 1.0,
+    "74": 1.0,
+    "75": 1.0,
+    "76": 1.0,
+    "77": 1.0,
+    "78": 1.0,
+    "79": 1.0,
+    "80": 1.0,
+    "81": 1.0,
+    "82": 1.0,
+    "83": 1.0,
+    "84": 1.0,
+    "85": 1.0,
+    "86": 1.0,
+    "87": 1.0,
+    "88": 1.0,
+    "89": 1.0,
+    "90": 1.0,
+    "91": 1.0,
+    "92": 1.0,
+    "93": 1.0,
+    "94": 1.0,
+    "95": 1.0,
+    "96": 1.0,
+    "97": 1.0,
+    "98": 1.0,
+    "99": 1.0,
+    "100": 1.0,
+    "101": 1.0,
+    "102": 1.0,
+    "103": 1.0,
+    "104": 1.0,
+    "105": 1.0,
+    "106": 1.0,
+    "107": 1.0,
+    "108": 1.0,
+    "109": 1.0,
+    "110": 1.0,
+    "111": 1.0,
+    "112": 1.0,
+    "113": 1.0
+  },
+  "gods": [
+    {
+      "id": "xiaoyunqueadapter_xiaoyunqueadapter",
+      "label": "XiaoYunQueAdapter",
+      "edges": 24
+    },
+    {
+      "id": "e2e_full_pipeline_main",
+      "label": "main()",
+      "edges": 17
+    },
+    {
+      "id": "seedanceservice_seedanceservice",
+      "label": "SeeDanceService",
+      "edges": 17
+    },
+    {
+      "id": "autonomousorchestrator_autonomousorchestrator",
+      "label": "AutonomousOrchestrator",
+      "edges": 16
+    },
+    {
+      "id": "geminigenveoservice_geminigenveoservice",
+      "label": "GeminigenVeoService",
+      "edges": 15
+    },
+    {
+      "id": "responseparser_responseparser",
+      "label": "ResponseParser",
+      "edges": 15
+    },
+    {
+      "id": "proxypool_proxypool",
+      "label": "ProxyPool",
+      "edges": 13
+    },
+    {
+      "id": "askstudioagent_askstudioagent",
+      "label": "AskStudioAgent",
+      "edges": 13
+    },
+    {
+      "id": "googleflowservice_googleflowservice",
+      "label": "GoogleFlowService",
+      "edges": 13
+    },
+    {
+      "id": "fleetmanager_fleetmanager",
+      "label": "FleetManager",
+      "edges": 11
+    }
+  ],
+  "surprises": [],
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `XiaoYunQueAdapter` connect `Community 3` to `Community 0`?",
+      "why": "High betweenness centrality (0.037) - this node is a cross-community bridge."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `SeeDanceService` connect `Community 6` to `Community 0`?",
+      "why": "High betweenness centrality (0.026) - this node is a cross-community bridge."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `AutonomousOrchestrator` connect `Community 7` to `Community 0`?",
+      "why": "High betweenness centrality (0.024) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `Community 0` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.03 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `Community 2` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.1 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `Community 4` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.11 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `Community 5` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.14 - nodes in this community are weakly interconnected."
+    }
+  ]
+}

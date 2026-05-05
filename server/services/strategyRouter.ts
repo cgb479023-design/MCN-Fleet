@@ -2,18 +2,25 @@ import { SysLogService } from './sysLogService';
 
 export class StrategyRouter {
   /**
-   * 意志决策：基于预估 APV 决定后续动作
+   * Decides whether to proceed, rewrite, or boost using APV plus retention pressure.
    */
-  public static decide(apv: number): 'PROCEED' | 'REWRITE' | 'BOOST' {
-    SysLogService.info(`[StrategyRouter] 正在审计意志质量... APV: ${apv.toFixed(2)}`);
+  public static decide(apv: number, retentionRate?: number): 'PROCEED' | 'REWRITE' | 'BOOST' {
+    SysLogService.info(
+      `[StrategyRouter] Auditing performance signal. APV: ${apv.toFixed(2)} | Retention: ${retentionRate?.toFixed(2) ?? 'n/a'}`
+    );
 
-    if (apv < 1.1) {
-      SysLogService.warn(`[StrategyRouter] 质量未达标 (APV < 1.1)。强制触发‘意志重写’逻辑。`);
+    if (typeof retentionRate === 'number' && retentionRate < 0.42) {
+      SysLogService.warn('[StrategyRouter] Retention floor breached. Triggering rewrite.');
       return 'REWRITE';
     }
 
-    if (apv > 1.5) {
-      SysLogService.info(`[StrategyRouter] ！！检测到爆款基因 (APV > 1.5)！！ 触发‘黄金分发’模式。`);
+    if (apv < 1.1) {
+      SysLogService.warn('[StrategyRouter] APV below threshold. Triggering rewrite.');
+      return 'REWRITE';
+    }
+
+    if (apv > 1.5 || (typeof retentionRate === 'number' && retentionRate > 0.68)) {
+      SysLogService.info('[StrategyRouter] Boost conditions detected. Escalating distribution.');
       return 'BOOST';
     }
 

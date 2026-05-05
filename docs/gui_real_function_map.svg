@@ -1,0 +1,256 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1260" viewBox="0 0 1800 1260" role="img" aria-labelledby="title desc">
+  <title id="title">MCN Fleet GUI Real Functional Map</title>
+  <desc id="desc">A screenshot-style functional map of the current MCN Fleet React GUI: Ignite, Fleet, and Publish Plan pages.</desc>
+  <defs>
+    <style>
+      .bg { fill: #030303; }
+      .grid { stroke: rgba(0,255,80,0.08); stroke-width: 1; }
+      .panel { fill: #061006; stroke: rgba(0,255,80,0.62); stroke-width: 2; }
+      .subpanel { fill: #020802; stroke: rgba(0,255,80,0.34); stroke-width: 1.5; }
+      .card { fill: #000000; stroke: rgba(0,255,80,0.26); stroke-width: 1.4; }
+      .accent { fill: #003300; stroke: #00ff55; stroke-width: 2; }
+      .button { fill: #001900; stroke: #00ff55; stroke-width: 2; }
+      .button-muted { fill: #050505; stroke: rgba(0,255,80,0.38); stroke-width: 1.5; }
+      .danger { fill: #160505; stroke: rgba(255,80,80,0.72); stroke-width: 1.5; }
+      .gold { fill: #151005; stroke: rgba(255,215,0,0.8); stroke-width: 1.5; }
+      .title { fill: #00ff55; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 34px; font-weight: 800; }
+      .subtitle { fill: #73ff9b; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 15px; font-weight: 600; }
+      .h1 { fill: #00ff55; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 26px; font-weight: 800; }
+      .h2 { fill: #75ff9d; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 17px; font-weight: 800; }
+      .label { fill: #b9ffd0; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 650; }
+      .small { fill: #82c995; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 12px; font-weight: 500; }
+      .tiny { fill: #62a975; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 10.5px; font-weight: 500; }
+      .muted { fill: #438c57; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 12px; font-weight: 500; }
+      .redText { fill: #ff8a8a; font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; font-size: 12px; font-weight: 650; }
+      .mono { fill: #00ff55; font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+      .line { stroke: rgba(0,255,80,0.42); stroke-width: 2; fill: none; }
+      .dash { stroke: rgba(0,255,80,0.38); stroke-width: 1.5; fill: none; stroke-dasharray: 6 6; }
+      .glowText { filter: url(#textGlow); }
+    </style>
+    <filter id="textGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <linearGradient id="headerGrad" x1="0" x2="1">
+      <stop offset="0" stop-color="#00ff55"/>
+      <stop offset="1" stop-color="#006d25"/>
+    </linearGradient>
+    <pattern id="matrixGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path class="grid" d="M 40 0 L 0 0 0 40"/>
+    </pattern>
+  </defs>
+
+  <rect class="bg" width="1800" height="1260"/>
+  <rect width="1800" height="1260" fill="url(#matrixGrid)" opacity="0.9"/>
+
+  <text x="52" y="58" class="title glowText">MCN Fleet GUI 真实页面功能图</text>
+  <text x="52" y="86" class="subtitle">按当前 React 页面组件绘制：不是后台业务流程，而是用户在界面上真实看到、点击、读取的功能区域。</text>
+
+  <rect x="1228" y="34" width="520" height="62" rx="4" class="subpanel"/>
+  <text x="1250" y="59" class="tiny">Global Navigation / App Shell</text>
+  <rect x="1250" y="69" width="92" height="22" rx="3" class="button"/>
+  <text x="1274" y="84" class="tiny">Ignite</text>
+  <rect x="1355" y="69" width="92" height="22" rx="3" class="button-muted"/>
+  <text x="1382" y="84" class="tiny">Fleet</text>
+  <rect x="1460" y="69" width="92" height="22" rx="3" class="button-muted"/>
+  <text x="1488" y="84" class="tiny">Plan</text>
+  <text x="1576" y="84" class="tiny">Suspense loading fallback</text>
+
+  <rect x="50" y="126" width="520" height="1068" rx="8" class="panel"/>
+  <text x="76" y="168" class="h1">页面 1：Ignite Panel V2</text>
+  <text x="76" y="194" class="small">发布计划生成入口，当前 App 默认打开此页。</text>
+
+  <rect x="78" y="226" width="464" height="92" rx="4" class="subpanel"/>
+  <text x="100" y="258" class="h2">页面头部</text>
+  <text x="100" y="283" class="label">标题：Ignite Panel V2</text>
+  <text x="100" y="304" class="tiny">视觉：黑底、霓虹绿、Zap 图标、顶部留出导航栏空间</text>
+
+  <rect x="78" y="342" width="464" height="120" rx="4" class="subpanel"/>
+  <text x="100" y="374" class="h2">核心操作与发布参数</text>
+  <rect x="100" y="393" width="96" height="24" rx="3" class="card"/>
+  <text x="112" y="410" class="tiny">Ask Studio</text>
+  <rect x="206" y="393" width="116" height="24" rx="3" class="card"/>
+  <text x="218" y="410" class="tiny">Video Model</text>
+  <rect x="332" y="393" width="80" height="24" rx="3" class="card"/>
+  <text x="344" y="410" class="tiny">Date</text>
+  <rect x="424" y="393" width="80" height="24" rx="3" class="card"/>
+  <text x="436" y="410" class="tiny">Time</text>
+  <rect x="100" y="430" width="174" height="42" rx="4" class="button"/>
+  <text x="124" y="457" class="label">GENERATE PLAN</text>
+  <text x="292" y="438" class="small">点击后调用 Ask Studio 生成计划</text>
+  <text x="292" y="460" class="tiny">同时提交模型偏好与预约日期时间</text>
+
+  <rect x="78" y="488" width="464" height="156" rx="4" class="subpanel"/>
+  <text x="100" y="520" class="h2">生成结果摘要卡</text>
+  <rect x="100" y="540" width="194" height="34" rx="3" class="card"/>
+  <text x="114" y="562" class="tiny">PLAN: PLAN_xxx</text>
+  <rect x="310" y="540" width="194" height="34" rx="3" class="card"/>
+  <text x="324" y="562" class="tiny">PREDICTED APV: n.n</text>
+  <text x="100" y="598" class="small">展示后端返回的 plan_id 与 predicted_apv</text>
+  <text x="100" y="620" class="tiny">这是用户确认计划已创建的第一层反馈。</text>
+
+  <rect x="78" y="670" width="464" height="214" rx="4" class="subpanel"/>
+  <text x="100" y="702" class="h2">JSON Preview</text>
+  <rect x="100" y="724" width="420" height="126" rx="3" class="card"/>
+  <text x="118" y="750" class="mono">{</text>
+  <text x="138" y="774" class="mono">"title": "...",</text>
+  <text x="138" y="798" class="mono">"preferredPlatform": "geminigen",</text>
+  <text x="138" y="822" class="mono">"scheduledDate": "...",</text>
+  <text x="118" y="846" class="mono">}</text>
+  <text x="100" y="872" class="tiny">用于直接查看 Ask/AI 返回并入库的内容字段。</text>
+
+  <rect x="78" y="910" width="464" height="220" rx="4" class="subpanel"/>
+  <text x="100" y="942" class="h2">可见状态</text>
+  <rect x="100" y="964" width="190" height="44" rx="3" class="card"/>
+  <text x="116" y="990" class="small">loading</text>
+  <text x="306" y="990" class="tiny">按钮锁定，防止重复提交</text>
+  <rect x="100" y="1020" width="190" height="44" rx="3" class="danger"/>
+  <text x="116" y="1046" class="redText">error</text>
+  <text x="306" y="1046" class="tiny">显示 Plan generation failed</text>
+  <rect x="100" y="1076" width="190" height="44" rx="3" class="gold"/>
+  <text x="116" y="1102" class="small">preview</text>
+  <text x="306" y="1102" class="tiny">展示 content 原始结构</text>
+
+  <rect x="640" y="126" width="520" height="1068" rx="8" class="panel"/>
+  <text x="666" y="168" class="h1">页面 2：Fleet Command</text>
+  <text x="666" y="194" class="small">频道状态、实时日志、留存和基因选择的综合监控台。</text>
+
+  <rect x="668" y="226" width="464" height="70" rx="4" class="subpanel"/>
+  <text x="690" y="254" class="h2">顶部总览</text>
+  <text x="690" y="278" class="label">MCN Fleet Command / ACTIVE NODES：active 数量 / 总频道数</text>
+
+  <rect x="668" y="320" width="464" height="176" rx="4" class="subpanel"/>
+  <text x="690" y="352" class="h2">Evolutionary Lineage Map</text>
+  <line x1="900" y1="374" x2="900" y2="412" class="line"/>
+  <rect x="780" y="374" width="240" height="62" rx="4" class="card"/>
+  <text x="802" y="398" class="tiny">KAREN_AI / channel name</text>
+  <text x="802" y="420" class="tiny">TIER + STATE + geneticSoul</text>
+  <line x1="830" y1="436" x2="740" y2="466" class="line"/>
+  <line x1="970" y1="436" x2="1060" y2="466" class="line"/>
+  <rect x="690" y="464" width="116" height="24" rx="3" class="card"/>
+  <text x="706" y="481" class="tiny">child node</text>
+  <rect x="1010" y="464" width="116" height="24" rx="3" class="gold"/>
+  <text x="1026" y="481" class="tiny">viral flash</text>
+
+  <rect x="668" y="520" width="464" height="118" rx="4" class="subpanel"/>
+  <text x="690" y="552" class="h2">Add New Node</text>
+  <rect x="690" y="572" width="166" height="30" rx="3" class="card"/>
+  <text x="704" y="592" class="tiny">CHANNEL URL input</text>
+  <rect x="868" y="572" width="142" height="30" rx="3" class="card"/>
+  <text x="884" y="592" class="tiny">NICHE select</text>
+  <rect x="1020" y="572" width="92" height="30" rx="3" class="button"/>
+  <text x="1038" y="592" class="tiny">SYNC</text>
+  <text x="690" y="622" class="tiny">添加失败时页面内动态显示红色错误条。</text>
+
+  <rect x="668" y="662" width="222" height="220" rx="4" class="subpanel"/>
+  <text x="690" y="692" class="h2">Life Cycle Tracker</text>
+  <rect x="690" y="712" width="178" height="24" rx="3" class="accent"/>
+  <text x="708" y="729" class="tiny">THINK</text>
+  <rect x="690" y="744" width="178" height="24" rx="3" class="card"/>
+  <text x="708" y="761" class="tiny">RENDER</text>
+  <rect x="690" y="776" width="178" height="24" rx="3" class="card"/>
+  <text x="708" y="793" class="tiny">IGNITE</text>
+  <rect x="690" y="808" width="178" height="24" rx="3" class="card"/>
+  <text x="708" y="825" class="tiny">SENSORY</text>
+  <rect x="690" y="840" width="178" height="24" rx="3" class="card"/>
+  <text x="708" y="857" class="tiny">HARVEST</text>
+
+  <rect x="910" y="662" width="222" height="220" rx="4" class="subpanel"/>
+  <text x="932" y="692" class="h2">Live Telemetry</text>
+  <circle cx="944" cy="718" r="5" fill="#00ff55"/>
+  <text x="958" y="723" class="tiny">LINK ACTIVE / DISCONNECTED</text>
+  <rect x="932" y="742" width="178" height="96" rx="3" class="card"/>
+  <text x="946" y="766" class="mono">[12:00] INFO ...</text>
+  <text x="946" y="790" class="mono">[12:01] WARN ...</text>
+  <text x="946" y="814" class="mono">[MEDIA] screenshot</text>
+  <text x="932" y="860" class="tiny">支持媒体日志转图片展示。</text>
+
+  <rect x="668" y="906" width="222" height="206" rx="4" class="subpanel"/>
+  <text x="690" y="936" class="h2">Retention Telemetry</text>
+  <rect x="690" y="956" width="76" height="42" rx="3" class="card"/>
+  <text x="704" y="981" class="tiny">RET %</text>
+  <rect x="774" y="956" width="76" height="42" rx="3" class="card"/>
+  <text x="792" y="981" class="tiny">AVD</text>
+  <rect x="690" y="1008" width="76" height="42" rx="3" class="card"/>
+  <text x="702" y="1033" class="tiny">3S</text>
+  <rect x="774" y="1008" width="76" height="42" rx="3" class="card"/>
+  <text x="788" y="1033" class="tiny">DONE</text>
+  <text x="690" y="1080" class="tiny">下方滚动列出最近留存快照。</text>
+
+  <rect x="910" y="906" width="222" height="206" rx="4" class="subpanel"/>
+  <text x="932" y="936" class="h2">Genome / Failure</text>
+  <rect x="932" y="956" width="178" height="34" rx="3" class="card"/>
+  <text x="946" y="978" class="tiny">Genome Ranking Top 5</text>
+  <rect x="932" y="1002" width="178" height="34" rx="3" class="danger"/>
+  <text x="946" y="1024" class="tiny">Pruned Genomes</text>
+  <rect x="932" y="1048" width="178" height="34" rx="3" class="card"/>
+  <text x="946" y="1070" class="tiny">Failure Mutation</text>
+  <text x="932" y="1100" class="tiny">显示关键词、评分、失败标签、变异基因。</text>
+
+  <rect x="1230" y="126" width="520" height="1068" rx="8" class="panel"/>
+  <text x="1256" y="168" class="h1">页面 3：Publish Plan V2</text>
+  <text x="1256" y="194" class="small">真实发布队列面板：展示视频从计划到发布、评论的当前状态。</text>
+
+  <rect x="1258" y="226" width="464" height="88" rx="4" class="subpanel"/>
+  <text x="1280" y="258" class="h2">页面头部</text>
+  <text x="1280" y="282" class="label">Publish Plan V2</text>
+  <text x="1280" y="302" class="tiny">副标题：Real queue state. No simulated fallback.</text>
+
+  <rect x="1258" y="340" width="464" height="92" rx="4" class="subpanel"/>
+  <text x="1280" y="372" class="h2">队列容器状态</text>
+  <rect x="1280" y="392" width="112" height="24" rx="3" class="card"/>
+  <text x="1296" y="409" class="tiny">loading</text>
+  <rect x="1406" y="392" width="112" height="24" rx="3" class="danger"/>
+  <text x="1427" y="409" class="tiny">error</text>
+  <rect x="1532" y="392" width="112" height="24" rx="3" class="card"/>
+  <text x="1552" y="409" class="tiny">empty</text>
+
+  <rect x="1258" y="458" width="464" height="310" rx="4" class="subpanel"/>
+  <text x="1280" y="490" class="h2">Publish Plan Row</text>
+  <rect x="1280" y="510" width="420" height="226" rx="4" class="card"/>
+  <text x="1300" y="538" class="label">Video Title / 计划标题</text>
+  <text x="1300" y="568" class="tiny">ID: PLAN_xxx</text>
+  <text x="1480" y="568" class="tiny">STATUS: SCHEDULED</text>
+  <text x="1300" y="594" class="tiny">ENGINE: geminigen / googleflow / googlevids / veo</text>
+  <text x="1300" y="620" class="tiny">YT: SCHEDULED / PROCESSING / PUBLISHED</text>
+  <text x="1300" y="646" class="tiny">PROCESSING: UPLOAD_RUNNING / SCHEDULED / succeeded</text>
+  <text x="1300" y="672" class="tiny">COMMENT / OWNER COMMENT / PINNED COMMENT</text>
+  <text x="1300" y="698" class="tiny">SECONDARY COMMENT / RETRIES / VIDEO ID</text>
+  <rect x="1584" y="520" width="88" height="34" rx="3" class="button"/>
+  <text x="1602" y="542" class="tiny">YT Link</text>
+  <rect x="1562" y="574" width="110" height="34" rx="3" class="button-muted"/>
+  <text x="1584" y="596" class="tiny">Status Badge</text>
+  <text x="1280" y="756" class="tiny">每 10 秒轮询一次 /api/ypp/plan 更新行状态和上传百分比。</text>
+
+  <rect x="1258" y="794" width="464" height="178" rx="4" class="subpanel"/>
+  <text x="1280" y="826" class="h2">三张状态卡</text>
+  <rect x="1280" y="830" width="418" height="8" rx="2" class="accent"/>
+  <rect x="1280" y="846" width="130" height="92" rx="4" class="card"/>
+  <text x="1300" y="872" class="label">Schedule</text>
+  <text x="1300" y="898" class="tiny">Date + Time</text>
+  <text x="1300" y="922" class="tiny">UTC ISO</text>
+  <rect x="1424" y="846" width="130" height="92" rx="4" class="card"/>
+  <text x="1444" y="872" class="label">Publish</text>
+  <text x="1444" y="898" class="tiny">publishedAt</text>
+  <text x="1444" y="922" class="tiny">Pending</text>
+  <rect x="1568" y="846" width="130" height="92" rx="4" class="danger"/>
+  <text x="1588" y="872" class="label">Last Error</text>
+  <text x="1588" y="898" class="tiny">upload error</text>
+  <text x="1588" y="922" class="tiny">comment error</text>
+
+  <rect x="1258" y="998" width="464" height="132" rx="4" class="subpanel"/>
+  <text x="1280" y="1030" class="h2">评论状态可视化</text>
+  <rect x="1280" y="1050" width="132" height="34" rx="3" class="card"/>
+  <text x="1296" y="1072" class="tiny">COMMENT</text>
+  <rect x="1424" y="1050" width="132" height="34" rx="3" class="card"/>
+  <text x="1440" y="1072" class="tiny">OWNER COMMENT</text>
+  <rect x="1568" y="1050" width="132" height="34" rx="3" class="card"/>
+  <text x="1584" y="1072" class="tiny">PINNED COMMENT</text>
+  <text x="1280" y="1112" class="tiny">SECONDARY COMMENT 当前仅展示状态，不增强多账号互动能力。</text>
+
+  <rect x="50" y="1214" width="1700" height="28" rx="4" class="subpanel"/>
+  <text x="72" y="1233" class="tiny">Source pages: App.tsx / IgnitePanel.tsx / FleetDashboard.tsx / LineageTree.tsx / PublishPlan.tsx.  This is a GUI function image, not a backend workflow diagram.</text>
+</svg>

@@ -42,33 +42,30 @@ export class FleetManager {
 
       // Dynamically update survival tier based on wallet balance
       return channels.map(channel => {
-        const wallet = this.walletService.ensureWalletExists(channel.id);
-        const balance = parseFloat(wallet.balance);
-
-        let tier = 'DEAD';
-        if (balance >= SURVIVAL_CONFIG.TIERS.NORMAL.threshold) {
-          tier = 'NORMAL';
-        } else if (balance >= SURVIVAL_CONFIG.TIERS.LOW_COMPUTE.threshold) {
-          tier = 'LOW_COMPUTE';
-        } else if (balance >= SURVIVAL_CONFIG.TIERS.CRITICAL.threshold) {
-          tier = 'CRITICAL';
-        } else if (balance >= SURVIVAL_CONFIG.TIERS.ARBITRAGE.threshold) {
-          tier = 'ARBITRAGE';
-        }
+        let tier = this.computeSurvivalTier(channel.id);
 
         // Allow manual override if tier is present in db (legacy or manual)
         if ((channel as any).tier) {
           tier = (channel as any).tier;
         }
 
+        const updates: Partial<ChannelConfig> = {};
+        if (channel.survivalTier !== tier) {
+          updates.survivalTier = tier;
+        }
+
         if (tier === 'DEAD' && channel.status !== 'dead') {
           SysLogService.warn(`[FleetManager] Channel ${channel.id} has depleted its funds. Status set to DEAD.`);
-          this.updateChannelStatus(channel.id, { status: 'dead' });
+          updates.status = 'dead';
           channel.status = 'dead';
         } else if (tier !== 'DEAD' && channel.status === 'dead') {
           SysLogService.info(`[FleetManager] Channel ${channel.id} has received funds. Status restored to active.`);
-          this.updateChannelStatus(channel.id, { status: 'active' });
+          updates.status = 'active';
           channel.status = 'active';
+        }
+
+        if (Object.keys(updates).length > 0) {
+          this.updateChannelStatus(channel.id, updates);
         }
 
         channel.survivalTier = tier;
@@ -105,9 +102,27 @@ export class FleetManager {
   }
 
   public async getSurvivalTier(channelId: string): Promise<string> {
-    const channel = this.db.prepare('SELECT survivalTier FROM channels WHERE id = ?').get(channelId) as any;
+    const channel = this.db.prepare('SELECT status, survivalTier FROM channels WHERE id = ?').get(channelId) as any;
     if (!channel) return 'DEAD';
-    return channel.survivalTier || 'DEAD';
+
+    const computedTier = this.computeSurvivalTier(channelId);
+    const updates: Partial<ChannelConfig> = {};
+
+    if (channel.survivalTier !== computedTier) {
+      updates.survivalTier = computedTier;
+    }
+
+    if (computedTier === 'DEAD' && channel.status !== 'dead') {
+      updates.status = 'dead';
+    } else if (computedTier !== 'DEAD' && channel.status === 'dead') {
+      updates.status = 'active';
+    }
+
+    if (Object.keys(updates).length > 0) {
+      this.updateChannelStatus(channelId, updates);
+    }
+
+    return computedTier;
   }
 
   public async updateSoul(channelId: string, telemetry: any, decision: string): Promise<void> {
@@ -143,5 +158,16 @@ export class FleetManager {
     } catch (error: any) {
       SysLogService.error(`[FleetManager] Failed to resuscitate channel ${channelId}`, { error: error.message });
     }
+  }
+
+  private computeSurvivalTier(channelId: string): string {
+    const wallet = this.walletService.ensureWalletExists(channelId);
+    const balance = parseFloat(wallet.balance);
+
+    if (balance >= SURVIVAL_CONFIG.TIERS.NORMAL.threshold) return 'NORMAL';
+    if (balance >= SURVIVAL_CONFIG.TIERS.LOW_COMPUTE.threshold) return 'LOW_COMPUTE';
+    if (balance >= SURVIVAL_CONFIG.TIERS.CRITICAL.threshold) return 'CRITICAL';
+    if (balance >= SURVIVAL_CONFIG.TIERS.ARBITRAGE.threshold) return 'ARBITRAGE';
+    return 'DEAD';
   }
 }

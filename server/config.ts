@@ -1,10 +1,10 @@
 import dotenv from 'dotenv';
 import path from 'path';
 
-// FORCE Playwright to use the local browsers path instead of inheriting global variables
-process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(process.cwd(), '.playwright-browsers');
-
 dotenv.config();
+
+// Keep an explicit operator-provided Playwright cache when present.
+process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(process.cwd(), '.playwright-browsers');
 
 export const config = {
   port: process.env.PORT ? parseInt(process.env.PORT, 10) : 3001,

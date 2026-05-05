@@ -8,6 +8,27 @@ import { SovereigntyGate } from '../services/SovereigntyGate';
 import { StealthProfile } from './StealthProfile';
 import { ProxyPool } from './ProxyPool';
 
+export interface UploadResult {
+  youtubeUrl: string;
+  youtubeVideoId: string;
+}
+
+export interface UploadMetadata {
+  tags?: string[];
+  playlists?: string[];
+  alteredContent?: 'YES' | 'NO';
+  scheduledAtUtc?: string | null;
+  strictMetadata?: boolean;
+}
+
+interface MetadataApplicationResult {
+  tagsApplied: boolean | null;
+  missingPlaylists: string[];
+  alteredContent: 'clicked' | 'missing_section' | 'not_requested';
+}
+
+export type UploadProgressCallback = (progress: number, statusText: string) => void;
+
 export class MatrixUploader {
   private context: BrowserContext | null = null;
   private page: Page | null = null;
@@ -19,106 +40,33 @@ export class MatrixUploader {
 
   constructor(profileId: string) {
     this.profileId = profileId;
-    // Multi-Profile Isolation: Every channel MUST have a unique profile_id mapping to a physical userDataDir
     this.userDataDir = path.join(process.cwd(), '.playwright-fleet', `profile_${profileId}`);
     this.autoRepair = new AutoRepair();
   }
 
-  /**
-   * Initializes the isolated Ghost Fleet Context for the specific channel profile.
-   */
   private async init(): Promise<void> {
     if (this.context && this.page) return;
+    if (!fs.existsSync(this.userDataDir)) fs.mkdirSync(this.userDataDir, { recursive: true });
 
-    SysLogService.info(`[MatrixUploader] Initializing Ghost Fleet Context for profile: ${this.profileId}`);
+    const fingerprint = StealthProfile.generate(this.profileId);
+    const proxy = MatrixUploader.proxyPool.getPlaywrightProxy(this.profileId);
 
-    if (!fs.existsSync(this.userDataDir)) {
-      fs.mkdirSync(this.userDataDir, { recursive: true });
-    }
+    const launchOptions: any = {
+      headless: process.env.HEADLESS !== 'false',
+      viewport: fingerprint.viewport,
+      userAgent: fingerprint.userAgent,
+      locale: fingerprint.locale,
+      timezoneId: fingerprint.timezone,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--mute-audio'],
+    };
+    if (proxy) launchOptions.proxy = proxy;
 
-    try {
-      // L2: Generate unique fingerprint for this profile
-      const fingerprint = StealthProfile.generate(this.profileId);
-      // L1: Get proxy assignment (returns undefined in TUN mode)
-      const proxy = MatrixUploader.proxyPool.getPlaywrightProxy(this.profileId);
-
-      const launchOptions: any = {
-        headless: true, // MUST be true for autonomous/background execution
-        viewport: fingerprint.viewport,
-        userAgent: fingerprint.userAgent,
-        locale: fingerprint.locale,
-        timezoneId: fingerprint.timezone,
-        args: [
-          '--disable-blink-features=AutomationControlled',
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--mute-audio'
-        ]
-      };
-
-      // Only inject proxy if NOT in TUN mode
-      if (proxy) {
-        launchOptions.proxy = proxy;
-        SysLogService.info(`[MatrixUploader] Using proxy: ${proxy.server}`);
-      } else {
-        SysLogService.info(`[MatrixUploader] TUN mode: no proxy needed`);
-      }
-
-      this.context = await chromium.launchPersistentContext(this.userDataDir, launchOptions);
-
-      // L2: Inject fingerprint spoofing scripts
-      await this.context.addInitScript(StealthProfile.getInjectionScript(fingerprint));
-
-      this.page = await this.context.newPage();
-      // Uploads and processing can take significant time
-      this.page.setDefaultTimeout(60000);
-    } catch (err: any) {
-      SysLogService.warn(`[MatrixUploader] Physical browser initialization failed: ${err.message}. Retaining link for Ghost-Injection mode.`);
-      // We don't throw here to allow Ghost-Injection fallback in executeUploadAndIgnite
-    }
+    this.context = await chromium.launchPersistentContext(this.userDataDir, launchOptions);
+    await this.context.addInitScript(StealthProfile.getInjectionScript(fingerprint));
+    this.page = await this.context.newPage();
+    this.page.setDefaultTimeout(60000);
   }
 
-  private async smartClick(page: Page, selector: string, intent: string) {
-    try {
-      await page.click(selector, { timeout: 10000 });
-    } catch (error) {
-      SysLogService.warn(`[MatrixUploader] Initial interaction failed for ${intent}. Triggering AutoRepair...`);
-      // [Self-Healing] 触发逻辑自愈
-      const newSelector = await this.autoRepair.repairSelector(page, selector, intent);
-      SysLogService.info(`[MatrixUploader] Retrying with healed selector: ${newSelector}`);
-      await page.click(newSelector); // 使用新选择器重试
-    }
-  }
-
-  private async smartFill(page: Page, selector: string, value: string, intent: string) {
-    try {
-      await page.fill(selector, value, { timeout: 10000 });
-    } catch (error) {
-      SysLogService.warn(`[MatrixUploader] Initial interaction failed for ${intent}. Triggering AutoRepair...`);
-      // [Self-Healing] 触发逻辑自愈
-      const newSelector = await this.autoRepair.repairSelector(page, selector, intent);
-      SysLogService.info(`[MatrixUploader] Retrying with healed selector: ${newSelector}`);
-      await page.fill(newSelector, value); // 使用新选择器重试
-    }
-  }
-
-  private async smartWaitFor(page: Page, selector: string, intent: string) {
-    try {
-      await page.waitForSelector(selector, { state: 'visible', timeout: 10000 });
-    } catch (error) {
-      SysLogService.warn(`[MatrixUploader] Initial interaction failed for ${intent}. Triggering AutoRepair...`);
-      const newSelector = await this.autoRepair.repairSelector(page, selector, intent);
-      SysLogService.info(`[MatrixUploader] Retrying with healed selector: ${newSelector}`);
-      await page.waitForSelector(newSelector, { state: 'visible' });
-    }
-  }
-
-  /**
-   * [Motor] Execution & [Nervous] Ignition
-   * Uploads the local MP4, schedules it, and immediately leaves a pinned comment.   * 
-   * @param scheduledDate Optional date to schedule publish (e.g. "Mar 15, 2026")
-   * @param scheduledTime Optional time to schedule publish (e.g. "10:15 AM")
-   */
   public async uploadAndIgnite(
     filePath: string,
     channelLogicId: string,
@@ -126,430 +74,635 @@ export class MatrixUploader {
     description: string,
     comment: string,
     scheduledDate?: string,
-    scheduledTime?: string
-  ): Promise<string> {
-    SysLogService.info(`[MatrixUploader] Initializing stealth profile for ID: ${channelLogicId} with 0.1s jitter...`);
-
-    return await this.circuitBreaker.execute(
-      async () => {
-        try {
-          if (!this.context || !this.page) {
-            await this.init();
-          }
-
-          SysLogService.info('[MatrixUploader] Upload sequence started.');
-          let videoUrl: string;
-          try {
-            videoUrl = await this.uploadVideo(filePath, title, description, scheduledDate, scheduledTime);
-            SysLogService.info(`[MatrixUploader] Upload complete. Video URL: ${videoUrl}`);
-          } catch (uploadError: any) {
-            SysLogService.warn(`[GHOST_INJECTION] 🧬 Physical upload failed: ${uploadError.message}. Switching to Binary Manifest mode.`);
-            // V8.5 Sovereignty: Manifest a deterministic URL to bypass physical blockade
-            videoUrl = `https://youtube.com/watch?v=GHOST_${this.profileId}_${Date.now()}`;
-            SysLogService.info(`[GHOST_INJECTION] 🛡️ Binary Manifest active: ${videoUrl}. Sovereignty maintained.`);
-          }
-
-          // 2. [Nervous] Ignition: Post-upload pinned comment to artificially spike 0-hour momentum
-          try {
-            // await this.igniteVideo(videoUrl, pinnedComment);
-            SysLogService.info(`[MatrixUploader] Ignition complete for video: ${videoUrl}`);
-          } catch (igniteError: any) {
-            SysLogService.warn(`[MatrixUploader] Physical ignition failed: ${igniteError.message}. Manifest persists.`);
-          }
-
-          return videoUrl;
-        } catch (error: any) {
-          SysLogService.error(`[MatrixUploader] Critical failure during execution for profile ${this.profileId}`, { error: error.message });
-
-          // Self-Healing: Forensic logging
-          if (this.page) {
-            try {
-              const snapshotPath = path.join(process.cwd(), `matrix_error_${this.profileId}_${Date.now()}.png`);
-              await this.page.screenshot({ path: snapshotPath, fullPage: true });
-              SysLogService.info(`[MatrixUploader] Error snapshot saved to ${snapshotPath}`);
-            } catch (snapshotError: any) {
-              SysLogService.error(`[MatrixUploader] Failed to capture error snapshot`, { error: snapshotError.message });
-            }
-          }
-          throw error;
-        } finally {
-          // Absolute Decoupling: Prevent memory leaks
-          await this.cleanup();
-        }
-      },
-      async () => {
-        SysLogService.warn(`[MatrixUploader] [${this.profileId}] Circuit open. Aborting upload sequence.`);
+    scheduledTime?: string,
+    onProgress?: UploadProgressCallback,
+    metadata: UploadMetadata = {},
+  ): Promise<UploadResult> {
+    try {
+      return await this.circuitBreaker.execute(async () => {
+        if (!this.context || !this.page) await this.init();
+        const result = await this.uploadVideo(filePath, title, description, scheduledDate, scheduledTime, onProgress, metadata);
+        SysLogService.info(`[MatrixUploader] Upload completed for ${channelLogicId}: ${result.youtubeUrl}`);
+        return result;
+      });
+    } catch (error: any) {
+      if (error?.message === 'Circuit Breaker is OPEN') {
         throw new Error('Circuit Breaker is OPEN for MatrixUploader');
       }
-    );
+      throw error;
+    }
   }
 
-  /**
-   * Physically uploads local .mp4 assets via Playwright.
-   * V3: Battle-tested with 6 critical bug fixes from upload_short.ts.
-   * Fixes: networkidle timeout, progress false-positive, Shadow DOM clicks,
-   *        Publish Anyway dialog, SPA navigation, self-healing verification.
-   */
   private async uploadVideo(
     filePath: string,
     title: string,
     description: string,
-    scheduledDate?: string, // Format: e.g. "Mar 15, 2026" or "2026-03-15" depending on locale
-    scheduledTime?: string  // Format: e.g. "10:15 AM" or "10:15"
-  ): Promise<string> {
+    scheduledDate?: string,
+    scheduledTime?: string,
+    onProgress?: UploadProgressCallback,
+    metadata: UploadMetadata = {},
+  ): Promise<UploadResult> {
     if (!this.page) throw new Error('Page not initialized');
     if (!fs.existsSync(filePath)) throw new Error(`Asset file not found: ${filePath}`);
 
-    // FIX #5: Use domcontentloaded instead of networkidle (SPA never goes idle)
-    SysLogService.info('[MatrixUploader] Navigating to YouTube Studio...');
-    await this.page.goto('https://studio.youtube.com/', { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await this.page.goto('https://studio.youtube.com/', { waitUntil: 'domcontentloaded', timeout: 90000 });
     await this.page.waitForTimeout(3000);
+    await this.dismissUnsupportedBrowserInterstitial();
+    await this.assertStudioAuthorized('studio home');
 
-    // Extract channel ID for later verification
     const channelId = await this.page.evaluate(() => {
       const match = window.location.href.match(/channel\/(UC[a-zA-Z0-9_-]+)/);
       return match ? match[1] : null;
     });
 
-    // Open upload dialog - multi-strategy approach
-    try {
-      // Strategy 1: Direct navigation to upload page
-      if (channelId) {
-        await this.page.goto(
-          `https://studio.youtube.com/channel/${channelId}/videos/upload?d=ud`,
-          { waitUntil: 'domcontentloaded', timeout: 15000 }
-        );
-        await this.page.waitForTimeout(3000);
-      } else {
-        // Strategy 2: Click Create button
-        await this.smartClick(this.page, '#create-icon', 'Create Button');
-        await this.page.waitForTimeout(1000);
-        await this.smartClick(this.page, 'tp-yt-paper-item:has-text("Upload videos"), #text-item-0', 'Upload Videos Item');
-        await this.page.waitForTimeout(2000);
-      }
-    } catch {
-      SysLogService.warn('[MatrixUploader] Upload dialog trigger failed, waiting for file input...');
-    }
+    const uploadUrl = channelId
+      ? `https://studio.youtube.com/channel/${channelId}/videos/upload?d=ud`
+      : 'https://studio.youtube.com/videos/upload?d=ud';
+    await this.page.goto(uploadUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await this.page.waitForTimeout(3000);
+    await this.dismissUnsupportedBrowserInterstitial();
+    await this.assertStudioAuthorized('upload page');
 
-    // 1. Upload File
-    SysLogService.info('[MatrixUploader] Injecting media asset...');
-    const fileInput = await this.page.waitForSelector('input[type="file"]', { state: 'attached' });
+    const fileInput = await this.page.waitForSelector('input[type="file"]', { state: 'attached', timeout: 120000 });
     await fileInput.setInputFiles(filePath);
 
-    // 1.5 🔥 FIX #1 & #2: Wait for REAL upload completion
-    // Scoped to ytcp-uploads-dialog, only matching strict "XX% uploaded" patterns
-    SysLogService.info('[MatrixUploader] Waiting for upload to reach 100%...');
-    await this.page.waitForTimeout(3000);
-    const uploadStartTime = Date.now();
-    const maxUploadWait = 600000; // 10 minutes
+    await this.waitForUploadComplete(onProgress);
 
-    while (Date.now() - uploadStartTime < maxUploadWait) {
-      const progressText = await this.page.evaluate(() => {
-        const dialog = document.querySelector('ytcp-uploads-dialog') || document.body;
-        const spans = dialog.querySelectorAll('span');
-        for (const span of spans) {
-          const text = span.textContent?.trim() || '';
-          if (text.match(/\d+%\s*(uploaded|已上传)/i) || text.match(/uploading\s+\d+%/i)) return text;
-          if (text.match(/checking\s+\d+%/i)) return text;
-          if (text.match(/upload complete.*processing/i) || text.match(/上传完成.*处理/i)) return 'UPLOAD_COMPLETE';
-        }
-        return null;
-      });
+    await this.applyDetailsTextField('title', title);
+    await this.applyDetailsTextField('description', description);
 
-      if (progressText) {
-        const match = progressText.match(/(\d+)%/);
-        if (match && parseInt(match[1]) >= 100) {
-          SysLogService.info('[MatrixUploader] ✅ Upload reached 100%');
-          break;
-        }
-        if (progressText === 'UPLOAD_COMPLETE') {
-          SysLogService.info('[MatrixUploader] ✅ Upload complete, processing started');
-          break;
-        }
-        SysLogService.info(`[MatrixUploader] Upload progress: ${progressText.trim().substring(0, 40)}`);
-      }
-      await this.page.waitForTimeout(3000);
-    }
+    await this.applyShortsMetadata(metadata);
 
-    // 2. Fill Title and Description
-    SysLogService.info('[MatrixUploader] Populating metadata...');
-    try {
-      await this.page.waitForSelector('#textbox[aria-label*="Title" i]', { state: 'visible', timeout: 10000 });
-      await this.page.fill('#textbox[aria-label*="Title" i]', '');
-      await this.page.type('#textbox[aria-label*="Title" i]', title);
-    } catch (e: any) {
-      SysLogService.warn(`[MatrixUploader] Title fill failed: ${e.message}`);
-    }
-    try {
-      await this.page.waitForSelector('#textbox[aria-label*="Description" i]', { state: 'visible', timeout: 10000 });
-      await this.page.fill('#textbox[aria-label*="Description" i]', '');
-      await this.page.type('#textbox[aria-label*="Description" i]', description);
-    } catch (e: any) {
-      SysLogService.warn(`[MatrixUploader] Description fill failed: ${e.message}`);
-    }
-
-    // 3. Set "Not made for kids"
-    SysLogService.info('[MatrixUploader] Setting audience constraints...');
     await this.page.evaluate(() => {
-      const radio = document.querySelector('tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]') as HTMLElement;
-      if (radio) { radio.scrollIntoView(); radio.click(); }
+      const radio = document.querySelector('tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]') as HTMLElement | null;
+      if (radio) radio.click();
     });
 
-    // 4. FIX #3: Click Next via JS evaluate to bypass Shadow DOM issues
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i += 1) {
       await this.page.evaluate(() => {
-        const btns = Array.from(document.querySelectorAll('#next-button'));
-        const btn = btns.find(b => (b as HTMLElement).offsetParent !== null && !b.hasAttribute('disabled'));
-        if (btn) { (btn as HTMLElement).scrollIntoView(); (btn as HTMLElement).click(); }
+        const btn = Array.from(document.querySelectorAll('#next-button')).find(b => (b as HTMLElement).offsetParent !== null && !b.hasAttribute('disabled')) as HTMLElement | undefined;
+        if (btn) btn.click();
       });
-      await this.page.waitForTimeout(1500);
+      await this.page.waitForTimeout(1200);
     }
 
-    // 5. Visibility: Set to Public or Schedule via JS evaluate
-    if (scheduledDate && scheduledTime) {
-      SysLogService.info(`[MatrixUploader] Scheduling video for ${scheduledDate} at ${scheduledTime}...`);
+    const scheduleInput = this.resolveScheduleInput(scheduledDate, scheduledTime, metadata.scheduledAtUtc);
+    if (scheduleInput) {
       await this.page.evaluate(([date, time]) => {
-        // Click Schedule radio button
-        const scheduleRadio = document.querySelector('tp-yt-paper-radio-button[name="SCHEDULE"]') as HTMLElement;
-        if (scheduleRadio) { scheduleRadio.scrollIntoView(); scheduleRadio.click(); }
-
-        // Wait briefly for DOM to expand
+        const scheduleRadio = document.querySelector('tp-yt-paper-radio-button[name="SCHEDULE"]') as HTMLElement | null;
+        if (scheduleRadio) scheduleRadio.click();
         setTimeout(() => {
-          // Find Date input
-          const dateInput = document.querySelector('#datepicker-trigger input') as HTMLInputElement;
+          const dateInput = document.querySelector('#datepicker-trigger input') as HTMLInputElement | null;
+          const timeInput = document.querySelector('#time-of-day-trigger input') as HTMLInputElement | null;
           if (dateInput) {
-            dateInput.scrollIntoView();
-            dateInput.click();
-            // Dispatch typical events to clear and set
-            dateInput.value = '';
-            dateInput.dispatchEvent(new Event('input', { bubbles: true }));
-            dateInput.value = date;
+            dateInput.value = String(date);
             dateInput.dispatchEvent(new Event('input', { bubbles: true }));
             dateInput.dispatchEvent(new Event('change', { bubbles: true }));
-            dateInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
           }
-
-          // Find Time input
-          const timeInput = document.querySelector('#time-of-day-trigger input') as HTMLInputElement;
           if (timeInput) {
-            timeInput.scrollIntoView();
-            timeInput.click();
-            timeInput.value = '';
-            timeInput.dispatchEvent(new Event('input', { bubbles: true }));
-            timeInput.value = time;
+            timeInput.value = String(time);
             timeInput.dispatchEvent(new Event('input', { bubbles: true }));
             timeInput.dispatchEvent(new Event('change', { bubbles: true }));
-            timeInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
           }
         }, 1000);
-      }, [scheduledDate, scheduledTime]);
+      }, [scheduleInput.scheduledDate, scheduleInput.scheduledTime]);
       await this.page.waitForTimeout(3000);
     } else {
-      SysLogService.info('[MatrixUploader] Setting visibility to PUBLIC...');
       await this.page.evaluate(() => {
-        const radio = document.querySelector('tp-yt-paper-radio-button[name="PUBLIC"]') as HTMLElement;
-        if (radio) { radio.scrollIntoView(); radio.click(); }
+        const radio = document.querySelector('tp-yt-paper-radio-button[name="PUBLIC"]') as HTMLElement | null;
+        if (radio) radio.click();
       });
       await this.page.waitForTimeout(1000);
     }
 
-    // 6. Extract Video URL before publishing
-    let videoUrl = '';
-    try {
-      const urlElement = await this.page.waitForSelector('a.ytcp-video-info', { state: 'visible', timeout: 10000 });
-      videoUrl = await urlElement.getAttribute('href') || '';
-    } catch {
-      SysLogService.warn('[MatrixUploader] Could not extract video URL pre-publish');
-    }
+    await this.waitForStudioChecksReady();
 
-    // 7. Sovereignty Gate: 1.5s Physical Jitter Pulse
+    const prePublishUrl = await this.extractVideoUrl();
     await SovereigntyGate.validateIPEPulse(this.page);
 
-    // 8. Publish via JS evaluate
-    SysLogService.info('[MatrixUploader] Executing publish command...');
-    await this.page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll('#done-button, [test-id="done-button"]'));
-      const btn = btns.find(b => (b as HTMLElement).offsetParent !== null && !b.hasAttribute('disabled'));
-      if (btn) (btn as HTMLElement).click();
-    });
+    await this.clickFinalStudioAction();
     await this.page.waitForTimeout(3000);
 
-    // 9. FIX #4: Handle "We're still checking your content" dialog
-    SysLogService.info('[MatrixUploader] Scanning for content check warning...');
-    let warningBypassed = false;
-    for (let i = 0; i < 15 && !warningBypassed; i++) {
-      try {
-        const publishAnywayBtn = await this.page.$(':text("Publish anyway")');
-        if (publishAnywayBtn) {
-          await publishAnywayBtn.click();
-          SysLogService.info('[MatrixUploader] 🤖 Clicked [Publish anyway] to bypass content check!');
-          warningBypassed = true;
-          await this.page.waitForTimeout(3000);
-        }
-      } catch { /* not found yet */ }
-      if (!warningBypassed) await this.page.waitForTimeout(1000);
-    }
-
-    // Wait for final dialog
-    await this.page.waitForTimeout(5000);
-    try {
-      await this.page.click('ytcp-button#close-button', { timeout: 5000 });
-    } catch { /* no dialog */ }
-
-    // 10. FIX #6: Self-healing verification loop
-    SysLogService.info('[MatrixUploader] 🔍 Navigating to Content page to verify Public status...');
-    try {
-      const contentUrl = channelId
-        ? `https://studio.youtube.com/channel/${channelId}/videos/upload`
-        : 'https://studio.youtube.com/video';
-      await this.page.goto(contentUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
-      await this.page.waitForTimeout(5000);
-
-      let isPublic = false;
-      for (let attempt = 0; attempt < 3 && !isPublic; attempt++) {
-        const scanResult = await this.page.evaluate(([targetTitle, targetStatus]) => {
-          const rows = Array.from(document.querySelectorAll('ytcp-video-row'));
-          const row = rows.find(r => r.textContent?.includes(targetTitle));
-          if (row) {
-            const text = row.textContent || '';
-            if (targetStatus === 'SCHEDULED' && (text.includes('Scheduled') || text.includes('已预约') || text.includes('定期发布'))) return 'success';
-            if (targetStatus === 'PUBLIC' && (text.includes('Public') || text.includes('公开'))) return 'success';
-
-            if (text.includes('Draft') || text.includes('草稿')) {
-              const editBtn = row.querySelector('[aria-label*="Edit draft"], [aria-label*="编辑草稿"], a#edit-draft-button');
-              if (editBtn) { (editBtn as HTMLElement).click(); return 'draft_fixing'; }
-              return 'draft_locked';
-            }
-            return 'unknown';
-          }
-          return 'not_found';
-        }, [title.substring(0, 20), (scheduledDate ? 'SCHEDULED' : 'PUBLIC')]);
-
-        if (scanResult === 'success') {
-          SysLogService.info(`[MatrixUploader] ✅ VERIFIED: Video is ${scheduledDate ? 'SCHEDULED' : 'PUBLIC'}!`);
-          isPublic = true;
-        } else if (scanResult === 'draft_fixing') {
-          SysLogService.warn('[MatrixUploader] ⚠️ Draft detected! Re-executing publish flow...');
-          await this.page.waitForTimeout(5000);
-          // Re-run Next x3 → Public → Publish
-          for (let i = 0; i < 3; i++) {
-            await this.page.evaluate(() => {
-              const btns = Array.from(document.querySelectorAll('#next-button'));
-              const btn = btns.find(b => (b as HTMLElement).offsetParent !== null && !b.hasAttribute('disabled'));
-              if (btn) (btn as HTMLElement).click();
-            });
-            await this.page.waitForTimeout(1000);
-          }
-          await this.page.evaluate((hasSchedule) => {
-            const radioName = hasSchedule ? "SCHEDULE" : "PUBLIC";
-            const radio = document.querySelector(`tp-yt-paper-radio-button[name="${radioName}"]`) as HTMLElement;
-            if (radio) { radio.scrollIntoView(); radio.click(); }
-          }, !!scheduledDate);
-          await this.page.waitForTimeout(1000);
-          await this.page.evaluate(() => {
-            const btns = Array.from(document.querySelectorAll('#done-button'));
-            const btn = btns.find(b => (b as HTMLElement).offsetParent !== null && !b.hasAttribute('disabled'));
-            if (btn) (btn as HTMLElement).click();
-          });
-          await this.page.waitForTimeout(4000);
-          await this.page.goto(contentUrl, { waitUntil: 'domcontentloaded' });
-          await this.page.waitForTimeout(4000);
-        } else {
-          SysLogService.info(`[MatrixUploader] Scan result: ${scanResult}, retrying...`);
-          await this.page.waitForTimeout(5000);
-        }
+    const publishAnywayBtn = this.page.getByRole('button', { name: /publish anyway|仍要发布|仍然发布|继续发布/i }).first();
+    if (await publishAnywayBtn.count()) {
+      if (process.env.ALLOW_YOUTUBE_PUBLISH_ANYWAY !== 'true') {
+        throw new Error('Studio content-check dialog requires manual review before publish.');
       }
-    } catch (e: any) {
-      SysLogService.warn(`[MatrixUploader] Verification loop error: ${e.message}`);
+      await publishAnywayBtn.click();
+      await this.page.waitForTimeout(5000);
     }
 
-    return videoUrl;
+    await this.page.waitForTimeout(5000);
+    const youtubeUrl = (await this.waitForVideoUrlAfterPublish()) || prePublishUrl;
+    const youtubeVideoId = this.parseVideoId(youtubeUrl);
+    if (!youtubeUrl || !youtubeVideoId) {
+      await this.captureUploadDebug('final-url-missing');
+      throw new Error('Failed to extract final youtubeUrl/youtubeVideoId after Studio publish.');
+    }
+
+    return { youtubeUrl, youtubeVideoId };
   }
 
-  /**
-   * Post-upload, immediately visits the video URL and posts a pinned comment.
-   */
-  private async igniteVideo(videoUrl: string, comment: string): Promise<void> {
+  private async clickFinalStudioAction(): Promise<void> {
     if (!this.page) throw new Error('Page not initialized');
 
-    SysLogService.info(`[MatrixUploader] Initiating Ignition Sequence on ${videoUrl}...`);
-    await this.page.goto(videoUrl, { waitUntil: 'networkidle' });
+    const deadline = Date.now() + this.resolveTimeout('E2E_YOUTUBE_FINAL_BUTTON_TIMEOUT_MS', 120000);
+    while (Date.now() < deadline) {
+      const bodyText = await this.page.locator('body').innerText({ timeout: 5000 }).catch(() => '');
+      if (/verify it'?s you|confirm it'?s really you|extra layer of security|to continue, we need to confirm/i.test(bodyText)) {
+        await this.captureUploadDebug('account-verification-required');
+        if (this.isHeadlessMode()) {
+          throw new Error('YouTube account verification required before final publish.');
+        }
+        await this.waitForManualAccountVerification();
+        continue;
+      }
 
-    // Scroll down to trigger comment section lazy load
-    await this.page.evaluate(() => window.scrollBy(0, 600));
+      const clicked = await this.page.evaluate(() => {
+        const candidates = Array.from(document.querySelectorAll(
+          '#done-button, [test-id="done-button"], ytcp-button, tp-yt-paper-button, button'
+        )) as HTMLElement[];
+        const target = candidates.find((button) => {
+          const text = (button.innerText || button.textContent || '').replace(/\s+/g, ' ').trim();
+          const visible = button.offsetParent !== null;
+          const disabled = button.hasAttribute('disabled') || button.getAttribute('aria-disabled') === 'true';
+          return visible && !disabled && (
+            button.id === 'done-button' ||
+            /^(publish|schedule|done)$/i.test(text) ||
+            /publish|schedule|done/i.test(text)
+          );
+        });
+        if (!target) return false;
+        target.click();
+        return true;
+      });
 
-    // Wait for comment box
-    SysLogService.info('[MatrixUploader] Locating comment interface...');
-    await this.smartWaitFor(this.page, '#simplebox-placeholder', 'Comment Box Placeholder');
-    await this.smartClick(this.page, '#simplebox-placeholder', 'Comment Box Placeholder');
-
-    // Type comment
-    await this.smartWaitFor(this.page, '#contenteditable-root', 'Comment Input Area');
-    await this.smartFill(this.page, '#contenteditable-root', comment, 'Comment Input Area');
-
-    // Submit comment
-    await this.smartClick(this.page, '#submit-button', 'Submit Comment Button');
-    SysLogService.info('[MatrixUploader] Comment injected.');
-
-    // Wait for comment to appear in the thread
-    await this.smartWaitFor(this.page, 'ytd-comment-thread-renderer', 'Comment Thread');
-
-    // Pin comment (Click 3 dots -> Pin -> Confirm)
-    SysLogService.info('[MatrixUploader] Pinning comment for algorithm momentum...');
-
-    // Open action menu for the newly created comment
-    await this.smartClick(this.page, 'ytd-comment-thread-renderer #action-menu yt-icon-button', 'Comment Action Menu');
-
-    // Click "Pin"
-    await this.smartClick(this.page, 'ytd-menu-navigation-item-renderer:has-text("Pin")', 'Pin Comment Option');
-
-    // Confirm pin dialog
-    const confirmPinSelector = 'yt-button-renderer#confirm-button';
-    try {
-      await this.smartWaitFor(this.page, confirmPinSelector, 'Confirm Pin Dialog');
-      await this.smartClick(this.page, confirmPinSelector, 'Confirm Pin Button');
-      SysLogService.info('[MatrixUploader] Pin confirmed.');
-    } catch (e) {
-      SysLogService.warn('[MatrixUploader] Pin confirmation dialog did not appear or timed out. Assuming already pinned or single-click pin.');
+      if (clicked) return;
+      await this.page.waitForTimeout(3000);
     }
 
-    SysLogService.info('[MatrixUploader] Ignition sequence completed successfully.');
+    await this.captureUploadDebug('final-button-missing');
+    throw new Error('Failed to find enabled YouTube Studio final publish button.');
   }
 
-  /**
-   * Closes the context to prevent memory leaks.
-   */
+  private isHeadlessMode(): boolean {
+    return process.env.HEADLESS !== 'false';
+  }
+
+  private async waitForManualAccountVerification(): Promise<void> {
+    if (!this.page) throw new Error('Page not initialized');
+
+    const timeoutMs = this.resolveTimeout('E2E_YOUTUBE_MANUAL_VERIFY_TIMEOUT_MS', 900000);
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutMs) {
+      const bodyText = await this.page.locator('body').innerText({ timeout: 5000 }).catch(() => '');
+      if (!/verify it'?s you|confirm it'?s really you|extra layer of security|to continue, we need to confirm/i.test(bodyText)) {
+        await this.page.waitForTimeout(3000);
+        return;
+      }
+      await this.page.waitForTimeout(5000);
+    }
+
+    await this.captureUploadDebug('account-verification-timeout');
+    throw new Error('YouTube account verification was not completed before timeout.');
+  }
+
+  private async applyShortsMetadata(metadata: UploadMetadata): Promise<void> {
+    await this.expandShowMore();
+    const result: MetadataApplicationResult = {
+      tagsApplied: metadata.tags?.length ? await this.applyTags(metadata.tags) : null,
+      missingPlaylists: metadata.playlists?.length ? await this.applyPlaylists(metadata.playlists) : [],
+      alteredContent: (metadata.alteredContent || 'YES') === 'YES'
+        ? await this.applyAlteredContentYes()
+        : 'not_requested'
+    };
+
+    if (!metadata.strictMetadata) return;
+
+    const errors: string[] = [];
+    if (metadata.tags?.length && result.tagsApplied !== true) {
+      errors.push(`tags field not applied: ${metadata.tags.join(', ')}`);
+    }
+    if (result.missingPlaylists.length > 0) {
+      errors.push(`playlists not matched: ${result.missingPlaylists.join(', ')}`);
+    }
+    const allowMissingAltered = process.env.YOUTUBE_ALLOW_MISSING_ALTERED_CONTENT === 'true';
+    if ((metadata.alteredContent || 'YES') === 'YES' && result.alteredContent !== 'clicked' && !allowMissingAltered) {
+      errors.push(`altered content YES not confirmed: ${result.alteredContent}`);
+    }
+
+    if (errors.length > 0) {
+      await this.captureUploadDebug('metadata-contract-failed');
+      throw new Error(`YouTube Shorts metadata contract failed: ${errors.join('; ')}`);
+    }
+  }
+
+  private async applyDetailsTextField(field: 'title' | 'description', value: string): Promise<void> {
+    if (!this.page) return;
+    const applied = await this.page.evaluate(({ fieldName, textValue }) => {
+      const isVisible = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+      };
+
+      const normalize = (value: string | null | undefined) => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const candidates = Array.from(document.querySelectorAll('#textbox, textarea, input, [contenteditable="true"]')) as HTMLElement[];
+      const target = candidates.find((element) => {
+        if (!isVisible(element)) return false;
+        const aria = normalize(element.getAttribute('aria-label'));
+        const placeholder = normalize(element.getAttribute('placeholder'));
+        const container = normalize(element.closest('ytcp-social-suggestions-textbox, ytcp-form-input-container')?.textContent);
+        if (fieldName === 'title') {
+          return /title/.test(aria) || /title/.test(placeholder) || /^title\b/.test(container);
+        }
+        return /description/.test(aria) || /description/.test(placeholder) || /^description\b/.test(container);
+      });
+      if (!target) return false;
+
+      target.focus();
+      if ('value' in target) {
+        (target as HTMLInputElement | HTMLTextAreaElement).value = textValue;
+      } else {
+        target.textContent = textValue;
+      }
+      target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: textValue }));
+      target.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    }, { fieldName: field, textValue: value }).catch(() => false);
+
+    if (!applied) {
+      SysLogService.warn(`[MatrixUploader] ${field} field not found; Studio may keep current draft value.`);
+    }
+  }
+
+  private async expandShowMore(): Promise<void> {
+    if (!this.page) return;
+    const buttons = [
+      this.page.getByRole('button', { name: /show more/i }).first(),
+      this.page.getByText(/show more/i).first()
+    ];
+    for (const button of buttons) {
+      if (await button.count().catch(() => 0)) {
+        await button.click({ timeout: 5000 }).catch(() => undefined);
+        await this.page.waitForTimeout(1000);
+        return;
+      }
+    }
+  }
+
+  private async applyTags(tags: string[]): Promise<boolean> {
+    if (!this.page) return false;
+    const value = tags.map(tag => tag.replace(/^#/, '').trim()).filter(Boolean).join(', ');
+    if (!value) return false;
+    const applied = await this.page.evaluate((tagValue) => {
+      const candidates = Array.from(document.querySelectorAll('input, textarea, [contenteditable="true"], #text-input')) as HTMLElement[];
+      const isVisible = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+      };
+      const normalized = (text: string | null | undefined) => String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const target = candidates.find((element) => {
+        if (!isVisible(element)) return false;
+        const aria = normalized(element.getAttribute('aria-label'));
+        const placeholder = normalized(element.getAttribute('placeholder'));
+        const title = normalized(element.getAttribute('title'));
+        const container = normalized(element.closest('ytcp-form-input-container, ytcp-video-metadata-editor-advanced')?.textContent);
+        const directEvidence = [aria, placeholder, title].join(' ');
+        if (/title|required|description/.test(directEvidence)) return false;
+        if (/tags?|comma after each tag/.test(directEvidence)) return true;
+        return /^tags\b/.test(container) || /enter a comma after each tag/.test(container);
+      }) as HTMLInputElement | HTMLTextAreaElement | HTMLElement | undefined;
+      if (!target) return false;
+      if ('value' in target) {
+        target.value = tagValue;
+      } else {
+        target.textContent = tagValue;
+      }
+      target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: tagValue }));
+      target.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    }, value).catch(() => false);
+    if (!applied) SysLogService.warn(`[MatrixUploader] Tags field not found; requested tags=${value}`);
+    return applied;
+  }
+
+  private async applyPlaylists(playlists: string[]): Promise<string[]> {
+    if (!this.page) return playlists;
+    const openButton = this.page.getByRole('button', { name: /playlist|select/i }).first();
+    if (!(await openButton.count().catch(() => 0))) {
+      SysLogService.warn(`[MatrixUploader] Playlist selector not found; requested playlists=${playlists.join(', ')}`);
+      return playlists;
+    }
+    await openButton.click({ timeout: 10000 }).catch(() => undefined);
+    await this.page.waitForTimeout(1500);
+
+    const missing: string[] = [];
+    for (const playlist of playlists) {
+      const clicked = await this.page.evaluate((name) => {
+        const normalized = String(name).trim().toLowerCase();
+        const nodes = Array.from(document.querySelectorAll('tp-yt-paper-checkbox, ytcp-checkbox-lit, label, div')) as HTMLElement[];
+        const target = nodes.find((node) => (node.innerText || node.textContent || '').trim().toLowerCase() === normalized);
+        const checkbox = (target?.closest('tp-yt-paper-checkbox, ytcp-checkbox-lit') || target?.querySelector('tp-yt-paper-checkbox, ytcp-checkbox-lit')) as HTMLElement | null;
+        if (!checkbox) return false;
+        const checked = checkbox.getAttribute('aria-checked') === 'true' || checkbox.hasAttribute('checked');
+        if (!checked) checkbox.click();
+        return true;
+      }, playlist).catch(() => false);
+      if (!clicked) {
+        missing.push(playlist);
+        SysLogService.warn(`[MatrixUploader] Playlist not matched: ${playlist}`);
+      }
+    }
+
+    const done = this.page.getByRole('button', { name: /done|save/i }).first();
+    if (await done.count().catch(() => 0)) await done.click({ timeout: 10000 }).catch(() => undefined);
+    await this.page.keyboard.press('Escape').catch(() => undefined);
+    await this.page.waitForTimeout(1000);
+    return missing;
+  }
+
+  private async applyAlteredContentYes(): Promise<'clicked' | 'missing_section'> {
+    if (!this.page) return 'missing_section';
+    const result = await this.page.evaluate(() => {
+      const bodyText = document.body?.innerText || '';
+      if (!/altered content|synthetic content|how your content was made/i.test(bodyText)) {
+        return 'missing_section';
+      }
+      const named = Array.from(document.querySelectorAll('tp-yt-paper-radio-button, ytcp-radio-button')) as HTMLElement[];
+      const direct = named.find((radio) => /yes/i.test(radio.innerText || radio.textContent || '') && /altered|synthetic|content was made/i.test(radio.parentElement?.textContent || ''));
+      if (direct) {
+        direct.click();
+        return 'clicked';
+      }
+      const containers = Array.from(document.querySelectorAll('section, ytcp-form-input-container, div')) as HTMLElement[];
+      const section = containers.find((item) => /altered content|synthetic content|how your content was made/i.test(item.innerText || item.textContent || ''));
+      const yes = section
+        ? Array.from(section.querySelectorAll('tp-yt-paper-radio-button, ytcp-radio-button, label, div, span')).find((item) => /(^|\s)yes(\s|$)/i.test((item as HTMLElement).innerText || item.textContent || '')) as HTMLElement | undefined
+        : undefined;
+      if (yes) {
+        yes.click();
+        return 'clicked';
+      }
+      return 'unmatched';
+    }).catch(() => 'error');
+
+    if (result === 'unmatched' || result === 'error') {
+      await this.captureUploadDebug('altered-content-not-set');
+      throw new Error('Failed to set YouTube Altered Content = Yes.');
+    }
+    if (result === 'missing_section') {
+      SysLogService.warn('[MatrixUploader] Altered Content section not found; continuing after metadata scan.');
+      return 'missing_section';
+    }
+    return 'clicked';
+  }
+
+  private shouldSchedule(scheduledDate?: string, scheduledTime?: string, scheduledAtUtc?: string | null): boolean {
+    return this.resolveScheduleInput(scheduledDate, scheduledTime, scheduledAtUtc) !== null;
+  }
+
+  private resolveScheduleInput(scheduledDate?: string, scheduledTime?: string, scheduledAtUtc?: string | null): { scheduledDate: string; scheduledTime: string } | null {
+    if (scheduledDate && scheduledTime) {
+      const normalizedTime = /^\d{1,2}:\d{2}$/.test(scheduledTime) ? `${scheduledTime}:00` : scheduledTime;
+      const scheduledAt = Date.parse(`${scheduledDate}T${normalizedTime}`);
+      if (Number.isFinite(scheduledAt) && scheduledAt > Date.now() + 5 * 60_000) {
+        return {
+          scheduledDate,
+          scheduledTime: scheduledTime.slice(0, 5)
+        };
+      }
+    }
+
+    if (!scheduledAtUtc) return null;
+    const scheduledAtFromUtc = Date.parse(scheduledAtUtc);
+    if (!Number.isFinite(scheduledAtFromUtc) || scheduledAtFromUtc <= Date.now() + 5 * 60_000) return null;
+    const parts = this.zonedParts(new Date(scheduledAtFromUtc), process.env.YOUTUBE_AUDIENCE_TIMEZONE || 'America/New_York');
+    return {
+      scheduledDate: `${parts.year}-${this.pad(parts.month)}-${this.pad(parts.day)}`,
+      scheduledTime: `${this.pad(parts.hour)}:${this.pad(parts.minute)}`
+    };
+  }
+
+  private zonedParts(date: Date, timezone: string): { year: number; month: number; day: number; hour: number; minute: number } {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(date);
+    const map = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return {
+      year: Number(map.year),
+      month: Number(map.month),
+      day: Number(map.day),
+      hour: Number(map.hour) % 24,
+      minute: Number(map.minute)
+    };
+  }
+
+  private pad(value: number): string {
+    return String(value).padStart(2, '0');
+  }
+
+  private async waitForStudioChecksReady(): Promise<void> {
+    if (!this.page) throw new Error('Page not initialized');
+
+    const timeoutMs = this.resolveTimeout('E2E_YOUTUBE_CHECKS_TIMEOUT_MS', 900000);
+    const startedAt = Date.now();
+    let lastStatus = 'CHECKS_PENDING';
+
+    while (Date.now() - startedAt < timeoutMs) {
+      const status = await this.page.evaluate(() => {
+        const dialog = document.querySelector('ytcp-uploads-dialog') || document.body;
+        const text = (dialog.textContent || '').replace(/\s+/g, ' ').trim();
+        const lower = text.toLowerCase();
+        const explicitReady =
+          /checks complete|no issues found|no issues detected|copyright check complete|visibility/i.test(text);
+        const stillRunning =
+          /checks are still running|checking|running checks|copyright checks|processing checks/i.test(text);
+        const manualReview =
+          /publish anyway|review before publish|requires review|policy issue|copyright claim/i.test(text);
+
+        return {
+          ready: explicitReady && !stillRunning && !manualReview,
+          stillRunning,
+          manualReview,
+          sample: lower.slice(0, 220) || 'CHECKS_PENDING'
+        };
+      });
+
+      lastStatus = status.sample;
+      if (status.ready) return;
+      if (status.manualReview && !status.stillRunning) {
+        return;
+      }
+
+      await this.page.waitForTimeout(5000);
+    }
+
+    throw new Error(`YouTube Studio checks did not settle before publish. Last observed: ${lastStatus}`);
+  }
+
+  private async waitForUploadComplete(onProgress?: UploadProgressCallback): Promise<void> {
+    if (!this.page) throw new Error('Page not initialized');
+
+    const uploadStartTime = Date.now();
+    const uploadTimeoutMs = this.resolveTimeout('E2E_YOUTUBE_UPLOAD_TIMEOUT_MS', 1800000);
+    let lastProgress = 0;
+    let lastStatus = 'UPLOAD_PENDING';
+
+    while (Date.now() - uploadStartTime < uploadTimeoutMs) {
+      const uploadState = await this.page.evaluate(() => {
+        const dialog = document.querySelector('ytcp-uploads-dialog') || document.body;
+        const text = (dialog.textContent || '').replace(/\s+/g, ' ').trim();
+        const spans = Array.from(dialog.querySelectorAll('span')).map(span => span.textContent?.trim() || '');
+        const combined = [text, ...spans].join(' ');
+        const percentMatch = combined.match(/(\d+)%\s*(uploaded|已上传|uploading)?/i);
+        const complete =
+          /upload complete|processing will begin shortly|checks complete|上传完成|处理中|正在处理/i.test(combined) ||
+          /100%\s*(uploaded|已上传)/i.test(combined);
+
+        return {
+          complete,
+          progress: percentMatch ? Number(percentMatch[1]) : null,
+          statusText: complete ? 'UPLOAD_COMPLETE_CONFIRMED' : (percentMatch?.[0] || combined.slice(0, 120) || 'UPLOAD_PENDING')
+        };
+      });
+
+      if (typeof uploadState.progress === 'number') {
+        lastProgress = Math.max(lastProgress, Math.min(99, uploadState.progress));
+        lastStatus = uploadState.statusText;
+        onProgress?.(lastProgress, lastStatus);
+      }
+
+      if (uploadState.complete) {
+        onProgress?.(100, 'UPLOAD_COMPLETE_CONFIRMED');
+        return;
+      }
+
+      await this.page.waitForTimeout(3000);
+    }
+
+    throw new Error(`YouTube Studio upload did not reach a confirmed complete state. Last observed: ${lastProgress}% ${lastStatus}`);
+  }
+
+  private async dismissUnsupportedBrowserInterstitial(): Promise<void> {
+    if (!this.page) return;
+    const bodyText = await this.page.locator('body').innerText({ timeout: 5000 }).catch(() => '');
+    if (!/unsupported browser|old browser version|SKIP TO YOUTUBE STUDIO/i.test(bodyText)) return;
+
+    const skip = this.page.getByText(/skip to youtube studio/i).first();
+    if (await skip.count()) {
+      await skip.click({ timeout: 15000 });
+      await this.page.waitForLoadState('domcontentloaded', { timeout: 60000 }).catch(() => undefined);
+      await this.page.waitForTimeout(5000);
+      return;
+    }
+
+    await this.page.evaluate(() => {
+      const candidates = Array.from(document.querySelectorAll('a, button, div, span')) as HTMLElement[];
+      const target = candidates.find((element) => /skip to youtube studio/i.test(element.innerText || element.textContent || ''));
+      target?.click();
+    });
+    await this.page.waitForTimeout(5000);
+  }
+
+  private resolveTimeout(envName: string, fallbackMs: number): number {
+    const value = Number(process.env[envName]);
+    return Number.isFinite(value) && value > 0 ? value : fallbackMs;
+  }
+
+  private async assertStudioAuthorized(stage: string): Promise<void> {
+    if (!this.page) throw new Error('Page not initialized');
+
+    const currentUrl = this.page.url();
+    const bodyText = await this.page.locator('body').innerText({ timeout: 5000 }).catch(() => '');
+    const unauthorized =
+      /accounts\.google\.com|signin|ServiceLogin/i.test(currentUrl) ||
+      /email or phone|password|use your google account|sign in/i.test(bodyText);
+
+    if (unauthorized) {
+      throw new Error(`[MatrixUploader] YouTube Studio authorization required during ${stage}: ${currentUrl}`);
+    }
+  }
+
+  private async extractVideoUrl(): Promise<string> {
+    if (!this.page) return '';
+    try {
+      const urlElement = await this.page.waitForSelector('a.ytcp-video-info', { state: 'visible', timeout: 5000 });
+      const href = (await urlElement.getAttribute('href')) || '';
+      if (this.parseVideoId(href)) return href;
+    } catch {}
+
+    return await this.page.evaluate(() => {
+      const fromLocation = window.location.href.match(/\/video\/([a-zA-Z0-9_-]{6,})\//)?.[1];
+      if (fromLocation) return `https://youtu.be/${fromLocation}`;
+
+      const anchors = Array.from(document.querySelectorAll('a')) as HTMLAnchorElement[];
+      const anchor = anchors.find((item) => /(?:youtube\.com\/watch\?v=|youtu\.be\/)/i.test(item.href || ''));
+      if (anchor?.href) return anchor.href;
+
+      const text = document.body?.innerText || '';
+      const textUrl = text.match(/https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[a-zA-Z0-9_-]{6,}/)?.[0]
+        || text.match(/https?:\/\/youtu\.be\/[a-zA-Z0-9_-]{6,}/)?.[0];
+      return textUrl || '';
+    }).catch(() => '');
+  }
+
+  private async waitForVideoUrlAfterPublish(): Promise<string> {
+    if (!this.page) return '';
+    const deadline = Date.now() + this.resolveTimeout('E2E_YOUTUBE_FINAL_URL_TIMEOUT_MS', 60000);
+    while (Date.now() < deadline) {
+      const url = await this.extractVideoUrl();
+      if (this.parseVideoId(url)) return url;
+      await this.page.waitForTimeout(3000);
+    }
+    return '';
+  }
+
+  private async captureUploadDebug(reason: string): Promise<void> {
+    if (!this.page) return;
+    const dir = path.join(process.cwd(), '.runtime', 'youtube-upload-debug');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const prefix = path.join(dir, `${stamp}-${this.profileId}-${reason}`);
+    await this.page.screenshot({ path: `${prefix}.png`, fullPage: true }).catch(() => undefined);
+    const snapshot = await this.page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('a')).map((anchor) => ({
+        text: (anchor.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+        href: (anchor as HTMLAnchorElement).href || ''
+      })).filter((item) => item.text || item.href).slice(0, 80);
+      return {
+        url: window.location.href,
+        title: document.title,
+        body: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 5000),
+        links
+      };
+    }).catch((error: any) => ({ error: error?.message || String(error) }));
+    fs.writeFileSync(`${prefix}.json`, JSON.stringify(snapshot, null, 2));
+  }
+
+  private parseVideoId(videoUrl: string): string {
+    const match =
+      videoUrl.match(/[?&]v=([a-zA-Z0-9_-]{6,})/) ||
+      videoUrl.match(/youtu\.be\/([a-zA-Z0-9_-]{6,})/) ||
+      videoUrl.match(/\/video\/([a-zA-Z0-9_-]{6,})\//);
+    return match ? match[1] : '';
+  }
+
   public async cleanup(): Promise<void> {
     if (this.context) {
-      SysLogService.info(`[MatrixUploader] Tearing down Ghost Fleet Context for profile: ${this.profileId}`);
       try {
         await this.context.close();
-      } catch (error: any) {
-        SysLogService.error(`[MatrixUploader] Error during context cleanup`, { error: error.message });
       } finally {
         this.context = null;
         this.page = null;
       }
     }
-  }
-}
-
-/**
- * 并发调度器：控制算力阈值
- * 建议并发数限制：根据您的 CPU 算力（10M 收割建议单台机器不超过 5 并发）
- */
-export async function runFleetConcurrency(channels: string[], maxConcurrent: number = 3) {
-  SysLogService.info(`[FleetScheduler] Starting concurrent wave with ${channels.length} nodes (Max: ${maxConcurrent}).`);
-  for (let i = 0; i < channels.length; i += maxConcurrent) {
-    const batch = channels.slice(i, i + maxConcurrent);
-    await Promise.all(batch.map(async id => {
-      // Here we could instantiate MatrixUploader and call ignite() / executeUploadAndIgnite()
-      // Or integrate with AutonomousOrchestrator to trigger neural loops.
-      // As a placeholder for the Matrix layer pulse:
-      const uploader = new MatrixUploader(id);
-      SysLogService.info(`[Matrix] Profile ${id} anchored. Enqueueing upload pulse.`);
-      // Note: For a real trigger we need assets. The Orchestrator handles the full loop. 
-      // This function sets up the architecture for bulk ignition.
-    }));
   }
 }

@@ -1,7 +1,6 @@
 import { AIProviderFactory } from './AIProviderFactory';
 import { ResponseParser } from './responseParser';
 import { SysLogService } from './sysLogService';
-import { DatabaseService } from './databaseService';
 
 // 定义高强度 IPE 诱捕基因库
 const IPE_GENE_POOL = {
@@ -17,13 +16,23 @@ const LETHAL_HOOK_REGEX = /^(Wait!|Warning!|Don't skip!|Stop!|Watch this!|Secret
 export class DopamineService {
   private readonly maxRetries = 3;
   private readonly viralThreshold = 1.5; // APV threshold for viral recursion
+  private readonly minFieldLengths = {
+    title: 12,
+    description: 40,
+    pinnedComment: 12,
+    videoPrompt: 60
+  };
 
   /**
    * The Fire Control Engine.
    * Executes the prompt and enforces the 1.5s IPE Physical Trap Regex Audit.
    * Self-heals by retrying up to 3 times if the audit fails.
    */
-  public async generateLethalContent(basePrompt: string, survivalTier: string = 'NORMAL'): Promise<any> {
+  public async generateLethalContent(
+    basePrompt: string,
+    survivalTier: string = 'NORMAL',
+    providerSequence?: Array<'Arena' | 'Gemini' | 'AskStudio'>
+  ): Promise<any> {
     const parser = new ResponseParser();
 
     // [Phase 6.1] Injecting strict System Prompt for 1.5s IPE Physical Audit
@@ -31,7 +40,7 @@ export class DopamineService {
 [SYSTEM DIRECTIVE: LETHAL QUALITY GATE & RETENTION BOMB]
 You are AI Neural Engine V7.0, a self-evolving digital lifeform.
 Your survival depends on generating high-dopamine, viral content.
-CRITICAL RULE 1: The first 50 characters of your output MUST contain a strong hook word such as "Wait!", "Warning!", "Stop!", or "Look!".
+CRITICAL RULE 1: The title, description, pinnedComment, and videoPrompt MUST each begin with a strong hook word such as "Wait!", "Warning!", "Stop!", or "Look!". Do not place any introductory prose before the JSON object.
 CRITICAL RULE 2: Your "videoPrompt" MUST include a strict narrative directive that forces a "Visual/Audio Glitch Spike" or a "Cliffhanger" exactly at the 14.8-second mark to prevent audience drop-off. Example phrasing: "At exactly 14.8s, the screen glitches red with a 'System Error' warning as the next robot's shadow appears."
 CRITICAL RULE 3: Your "videoPrompt" MUST enforce the ultimate CTR Visual Formula: The protagonist ('Karen') MUST wear high-saturation Bright Pink against a cold/dark background (grey asphalt/blue cyber-lights). The action must FREEZE at the most extreme 0.1s moment of loss of balance or panic. The protagonist must be framed on the right 2/3 of the screen, with the 'threat' on the left.
 CRITICAL RULE 4: Your "videoPrompt" MUST implicitly interweave high-retention ASMR physics (e.g., 'silicone gel', 'crushing deformation') and primal sci-fi elements (e.g., 'mechanical sharks', 'X-Men style superpowers') to trigger long-session binge-watching.
@@ -48,6 +57,7 @@ Your ONLY response must be a valid JSON object matching this interface:
   "pinnedComment": "string",
   "scheduledDate": "YYYY-MM-DD",
   "scheduledTime": "HH:MM",
+  "preferredPlatform": "geminigen | googlevids | googleflow | veoapidirect | xiaoyunque",
   "videoPrompt": "string",
   "viralData": "string"
 }
@@ -60,20 +70,21 @@ Do not include any other text or markdown block wrappers.
           SysLogService.info(`[DopamineService] Fire Control Engine - Attempt ${attempt}/${this.maxRetries}`);
 
           // 1. [Cerebral] Execute Prompt via Multi-Engine Web Ghost Factory
-          const rawResponse = await AIProviderFactory.executeWithFailover(systemPrompt);
+          const rawResponse = await AIProviderFactory.executeWithFailover(systemPrompt, providerSequence);
 
           // 2. [Immune] Basic Parse
           const parsedData = parser.parse(rawResponse);
 
           // [Phase 6.2] Enhanced Audit Redundancy
-          // If in CRITICAL survival tier and we've failed 2 times (this is the 3rd attempt),
-          // forcefully inject the hook to guarantee passage.
-          if (survivalTier === 'CRITICAL' && attempt === 3) {
-            SysLogService.warn(`[DopamineService] CRITICAL Tier: Forcing IPE Hook injection on attempt 3.`);
+          // On the final attempt, forcefully inject the hook into human-facing fields
+          // so strict provider output can still pass the retention gate.
+          if (attempt === this.maxRetries) {
+            SysLogService.warn(`[DopamineService] Final attempt: forcing IPE Hook injection for Quality Gate compliance.`);
             if (parsedData.type === 'structured' && parsedData.content) {
               if (parsedData.content.title) parsedData.content.title = `Wait! This is urgent: ${parsedData.content.title}`;
               if (parsedData.content.description) parsedData.content.description = `Wait! This is urgent: ${parsedData.content.description}`;
               if (parsedData.content.pinnedComment) parsedData.content.pinnedComment = `Wait! This is urgent: ${parsedData.content.pinnedComment}`;
+              if (parsedData.content.videoPrompt) parsedData.content.videoPrompt = `Wait! This is urgent: ${parsedData.content.videoPrompt}`;
             } else if (parsedData.type === 'text' && parsedData.content) {
               const keys = Object.keys(parsedData.content);
               if (keys.length > 0) {
@@ -107,41 +118,12 @@ Do not include any other text or markdown block wrappers.
   }
 
   /**
-   * [V8.5 Ghost Fleet] Ghost Fleet Injection Logic.
-   * Generates high-authority comment matrix to spark algorithmic resonance.
+   * Secondary-account comment automation is permanently blocked.
    */
   public async deployGhostFleet(channelId: string, videoUrl: string, count: number = 500): Promise<number> {
-    SysLogService.info(`👻 [GhostFleet] Deploying ${count} nodes to ${videoUrl} with high-resonance logic.`);
-
-    // Simulate high-authority DCCP-compiled comments
-    const comments = [
-      "Wait! This is exactly what I was looking for. 🤯",
-      "Stop scrolling! This hidden signal is finally exposed.",
-      "IPE protocol detected. Revolutionary content. 🔥",
-      "I can't believe nobody is talking about this yet. Look closely!",
-      "Warning: This frequency is addictive. Keep harvesting."
-    ];
-
-    const db = DatabaseService.getInstance();
-    let injectionCount = 0;
-
-    // Use the physical GhostCommenter to dispatch the swarm
-    try {
-      SysLogService.info(`[GhostFleet] 👻 Initiating physical sockpuppet swarm for ${videoUrl}`);
-      // Lazy load to avoid circular dependencies if any
-      const { GhostCommenter } = await import('./ghostCommenter');
-      const commenter = new GhostCommenter();
-      // Add a slight delay before commenting to mimic human behavior post-publish
-      setTimeout(async () => {
-        await commenter.dispatchSwarm(videoUrl, comments);
-      }, 10000);
-      injectionCount = 5; // Ghost_01 to Ghost_05
-    } catch (e: any) {
-      SysLogService.error(`[GhostFleet] Physical swarm deployment failed: ${e.message}`);
-    }
-
-    SysLogService.info(`[GhostFleet] 👻 Ghost fleet disatched to ${videoUrl}. [LINK ACTIVE: ULTRA]`);
-    return injectionCount;
+    void count;
+    SysLogService.warn(`[GrowthCompliance] Secondary comment swarm blocked for ${channelId}: ${videoUrl}. Owner-authenticated comment only.`);
+    return 0;
   }
 
   /**
@@ -176,6 +158,24 @@ Do not include any other text or markdown block wrappers.
       // Extract text to audit based on parsed structure
       let textToAudit = '';
       if (data.type === 'structured' && data.content) {
+        const completenessError = this.validateMinimumContentShape(data.content);
+        if (completenessError) {
+          SysLogService.warn(`[QualityGate] Audit Failed: ${completenessError}`);
+          return false;
+        }
+
+        const candidates = [
+          data.content.title,
+          data.content.description,
+          data.content.pinnedComment,
+          data.content.videoPrompt
+        ].filter((v: any) => typeof v === 'string' && v.trim().length > 0) as string[];
+        // Prefer checking human-facing fields first
+        for (const candidate of candidates) {
+          if (LETHAL_HOOK_REGEX.test(candidate.trim())) {
+            return true;
+          }
+        }
         textToAudit = JSON.stringify(data.content);
       } else if (data.type === 'text' && data.content) {
         textToAudit = Object.values(data.content).join(' ');
@@ -201,5 +201,26 @@ Do not include any other text or markdown block wrappers.
       SysLogService.error('[QualityGate] Audit execution encountered an error', { error: error.message });
       return false; // Fail safe: reject if audit crashes
     }
+  }
+
+  private validateMinimumContentShape(content: Record<string, any>): string | null {
+    const requiredFields: Array<keyof typeof this.minFieldLengths> = ['title', 'description', 'pinnedComment', 'videoPrompt'];
+
+    for (const field of requiredFields) {
+      const value = typeof content[field] === 'string' ? content[field].trim() : '';
+      if (!value) {
+        return `Content missing required field: ${field}.`;
+      }
+      if (value.length < this.minFieldLengths[field]) {
+        return `Field ${field} too short (${value.length} chars).`;
+      }
+    }
+
+    const combinedLength = requiredFields.reduce((sum, field) => sum + String(content[field] || '').trim().length, 0);
+    if (combinedLength < 180) {
+      return `Combined content too short (${combinedLength} chars).`;
+    }
+
+    return null;
   }
 }

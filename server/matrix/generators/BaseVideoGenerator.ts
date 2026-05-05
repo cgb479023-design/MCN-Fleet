@@ -1,10 +1,13 @@
 import { BrowserContext, Page, chromium } from 'playwright';
 import path from 'path';
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import { SysLogService } from '../../services/sysLogService';
 import { StealthProfile } from '../StealthProfile';
 import { ProxyPool } from '../ProxyPool';
 import crypto from 'crypto';
+
+type PersistentLaunchOptions = NonNullable<Parameters<typeof chromium.launchPersistentContext>[1]>;
 
 export abstract class BaseVideoGenerator {
     protected context: BrowserContext | null = null;
@@ -43,12 +46,14 @@ export abstract class BaseVideoGenerator {
         if (!fs.existsSync(this.userDataDir)) {
             fs.mkdirSync(this.userDataDir, { recursive: true });
         }
+        this.assertProfileNotInUse();
 
         const fingerprint = StealthProfile.generate(this.profileId);
         const proxy = BaseVideoGenerator.proxyPool.getPlaywrightProxy(this.profileId);
 
-        const launchOptions: any = {
+        const launchOptions: PersistentLaunchOptions = {
             headless: process.env.HEADLESS !== 'false', // Support manual verification
+            executablePath: this.resolveExecutablePath(),
             viewport: fingerprint.viewport,
             userAgent: fingerprint.userAgent,
             locale: fingerprint.locale,
@@ -58,18 +63,98 @@ export abstract class BaseVideoGenerator {
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
                 '--mute-audio',
-                '--window-size=1920,1080'
+                '--window-size=1920,1080',
+                '--disable-gpu',
+                '--disable-software-rasterizer'
             ]
         };
 
         if (proxy) launchOptions.proxy = proxy;
 
-        this.context = await chromium.launchPersistentContext(this.userDataDir, launchOptions);
-        await this.context.addInitScript(StealthProfile.getInjectionScript(fingerprint));
-        this.page = await this.context.newPage();
+        await this.initBrowserContextWithFallback(launchOptions, fingerprint);
+        if (!this.page) throw new Error(`[${this.platformName}] Browser page failed to initialize.`);
 
         // Generation can take up to 5-10 minutes. Set a generous timeout.
         this.page.setDefaultTimeout(600000);
+    }
+
+    protected resolveExecutablePath(): string | undefined {
+        if (process.env.GENERATOR_BROWSER === 'chromium' || process.env.E2E_GENERATOR_USE_BUNDLED_CHROMIUM === 'true') {
+            return undefined;
+        }
+        const edgePath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+        return fs.existsSync(edgePath) ? edgePath : undefined;
+    }
+
+    private assertProfileNotInUse(): void {
+        if (process.platform !== 'win32') return;
+
+        const lockFile = path.join(this.userDataDir, 'lockfile');
+        if (!fs.existsSync(lockFile)) return;
+
+        const escapedProfile = this.userDataDir.replace(/'/g, "''");
+        const command = [
+            "& {",
+            `$profile = '${escapedProfile}'`,
+            "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(chrome|msedge)\\.exe$' -and $_.CommandLine -like \"*$profile*\" } | Select-Object -First 1 -ExpandProperty ProcessId",
+            "}"
+        ].join('; ');
+
+        let ownerPid = '';
+        try {
+            ownerPid = execFileSync('powershell.exe', ['-NoProfile', '-Command', command], {
+                encoding: 'utf8',
+                timeout: 5000,
+                windowsHide: true
+            }).trim();
+        } catch {
+            return;
+        }
+
+        if (ownerPid) {
+            throw new Error(
+                `[${this.platformName}] Persistent browser profile is already in use by PID ${ownerPid}: ${this.userDataDir}. Close the login/verification browser and press Ctrl+C in its terminal before running generation.`
+            );
+        }
+    }
+
+    private async initBrowserContextWithFallback(
+        launchOptions: PersistentLaunchOptions,
+        fingerprint: ReturnType<typeof StealthProfile.generate>
+    ): Promise<void> {
+        try {
+            await this.initBrowserContext(launchOptions, fingerprint);
+        } catch (error) {
+            if (!launchOptions.executablePath) {
+                throw error;
+            }
+
+            await this.context?.close().catch(() => undefined);
+            this.context = null;
+            this.page = null;
+
+            SysLogService.warn(
+                `[${this.platformName}] Edge browser init failed for profile ${this.profileId}; retrying with bundled Chromium. ${error instanceof Error ? error.message : String(error)}`
+            );
+
+            const fallbackOptions: PersistentLaunchOptions = {
+                ...launchOptions,
+                executablePath: undefined
+            };
+
+            await this.initBrowserContext(fallbackOptions, fingerprint);
+        }
+    }
+
+    private async initBrowserContext(
+        launchOptions: PersistentLaunchOptions,
+        fingerprint: ReturnType<typeof StealthProfile.generate>
+    ): Promise<void> {
+        const context = await chromium.launchPersistentContext(this.userDataDir, launchOptions);
+        await context.addInitScript(StealthProfile.getInjectionScript(fingerprint));
+        const page = await context.newPage();
+        this.context = context;
+        this.page = page;
     }
 
     /**
@@ -78,23 +163,33 @@ export abstract class BaseVideoGenerator {
      */
     protected async interceptVideoFile(page: Page, urlPattern: RegExp, timeoutMs: number = 300000): Promise<Buffer> {
         return new Promise((resolve, reject) => {
+            let settled = false;
+            const finalize = (fn: () => void) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeout);
+                page.off('response', handleResponse);
+                fn();
+            };
+
             const timeout = setTimeout(() => {
-                reject(new Error(`[${this.platformName}] Video interception timed out after ${timeoutMs}ms.`));
+                finalize(() => reject(new Error(`[${this.platformName}] Video interception timed out after ${timeoutMs}ms.`)));
             }, timeoutMs);
 
             const handleResponse = async (response: any) => {
+                if (settled) return;
                 if (urlPattern.test(response.url()) && response.status() === 200) {
                     try {
                         const buffer = await response.body();
                         // Validate it's actually an MP4 or valid media by length
                         if (buffer.length > 100000) {
-                            clearTimeout(timeout);
-                            page.off('response', handleResponse);
-                            SysLogService.info(`[${this.platformName}] 🎯 Successfully intercepted media stream (${(buffer.length / 1024 / 1024).toFixed(2)} MB).`);
-                            resolve(buffer);
+                            finalize(() => {
+                                SysLogService.info(`[${this.platformName}] 🎯 Successfully intercepted media stream (${(buffer.length / 1024 / 1024).toFixed(2)} MB).`);
+                                resolve(buffer);
+                            });
                         }
                     } catch (e) {
-                        // Body might be unavailable or already consumed 
+                        // Body might be unavailable or already consumed
                     }
                 }
             };
@@ -113,7 +208,7 @@ export abstract class BaseVideoGenerator {
         }
 
         // Ensure unique, clean file name
-        const safeId = manifestId.replace(/[^a-zA-Z0-9_\-]/g, '');
+        const safeId = manifestId.replace(/[^a-zA-Z0-9_-]/g, '');
         const hash = crypto.createHash('md5').update(buffer).digest('hex').substring(0, 6);
         const fileName = `${this.platformName.toLowerCase()}_${safeId}_${hash}.mp4`;
         const filePath = path.join(videoDir, fileName);

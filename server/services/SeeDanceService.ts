@@ -3,25 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { SysLogService } from './sysLogService';
 import { StealthProfile } from '../matrix/StealthProfile';
-
-/**
- * SeeDanceService — AI video generation via 即梦 SeeDance 2.0 (ByteDance/剪映)
- * 
- * Platform: https://xyq.jianying.com
- * Parent: ByteDance CapCut / 剪映
- * Security: BDMS (ByteDance Mobile Security) + CSRF + VerifyCenter Captcha
- * 
- * Available generation modes:
- *   - ai-lab: Text-to-Video (core Veo-like AI generation)
- *   - dream-motion: Image-to-Video motion animation
- *   - omni-human: Digital human / avatar video
- *   - image-generation: Text-to-Image
- *   - novel: Novel/story-to-video
- *   - montage: Auto-montage editing
- *   - vids: Full video editor
- * 
- * Auth: Phone/WeChat/Douyin/TikTok account login
- */
+import { VideoPromptSanitizer } from './VideoPromptSanitizer';
 
 type SeeDanceMode = 'ai-lab' | 'dream-motion' | 'omni-human' | 'image-generation' | 'novel';
 
@@ -37,9 +19,6 @@ export class SeeDanceService {
         this.downloadDir = path.join(process.cwd(), 'downloads', 'seedance');
     }
 
-    /**
-     * Initialize persistent browser context for SeeDance.
-     */
     private async init(): Promise<void> {
         if (this.context && this.page) return;
 
@@ -71,81 +50,62 @@ export class SeeDanceService {
         this.page.setDefaultTimeout(60000);
     }
 
-    /**
-     * Generate video using SeeDance 2.0 (即梦).
-     * 
-     * @param channelId - Channel identifier for logging
-     * @param prompt - Video description prompt (Chinese or English)
-     * @param mode - Generation mode: 'ai-lab' | 'dream-motion' | 'omni-human' | 'novel'
-     * @returns Local file path to downloaded MP4
-     */
     public async generateVideo(
         channelId: string,
         prompt: string,
         mode: SeeDanceMode = 'ai-lab'
     ): Promise<string> {
+        const sanitizedPrompt = VideoPromptSanitizer.sanitize(prompt, `seedance:${channelId}`);
         SysLogService.info(`[SeeDance] [${channelId}] Starting ${mode} generation...`);
-        SysLogService.info(`[SeeDance] [${channelId}] Prompt: "${prompt.substring(0, 80)}..."`);
+        SysLogService.info(`[SeeDance] [${channelId}] Prompt: "${sanitizedPrompt.substring(0, 80)}..."`);
 
         await this.init();
         if (!this.page) throw new Error('[SeeDance] Browser page not initialized');
 
         try {
-            // 1. Ensure logged in
             await this.ensureLoggedIn();
 
-            // 2. Navigate to the specific generation mode
             const targetUrl = `${this.BASE_URL}/${mode}`;
             SysLogService.info(`[SeeDance] [${channelId}] Navigating to ${targetUrl}...`);
             await this.page.goto(targetUrl, {
                 waitUntil: 'domcontentloaded',
                 timeout: 20000
             });
-            await this.page.waitForTimeout(3000);
+            await this.waitForSettledPage();
+            await this.assertModeLanding(mode, targetUrl);
 
-            // 3. Input prompt
             SysLogService.info(`[SeeDance] [${channelId}] Entering prompt...`);
-            await this.inputPrompt(prompt);
+            await this.inputPrompt(sanitizedPrompt);
 
-            // 4. Handle ByteDance captcha if triggered
             await this.handleCaptcha();
+            await this.configureSettings();
 
-            // 5. Configure generation settings (aspect ratio, duration, etc.)
-            await this.configureSettings(mode);
-
-            // 6. Click Generate
             SysLogService.info(`[SeeDance] [${channelId}] Triggering generation...`);
             await this.clickGenerate();
 
-            // 7. Wait for generation
-            SysLogService.info(`[SeeDance] [${channelId}] Waiting for 即梦 to generate video (1-5 min)...`);
+            SysLogService.info(`[SeeDance] [${channelId}] Waiting for generation...`);
             const completed = await this.waitForGeneration(channelId);
             if (!completed) {
                 throw new Error('SeeDance video generation timed out');
             }
 
-            // 8. Download result
             SysLogService.info(`[SeeDance] [${channelId}] Downloading generated video...`);
             const outputPath = await this.downloadResult(channelId);
-
-            SysLogService.info(`[SeeDance] [${channelId}] ✅ Video ready: ${outputPath}`);
+            SysLogService.info(`[SeeDance] [${channelId}] Video ready: ${outputPath}`);
             return outputPath;
-
         } catch (error: any) {
             SysLogService.error(`[SeeDance] [${channelId}] Generation failed: ${error.message}`);
             try {
                 const screenshotPath = path.join(process.cwd(), `seedance_error_${channelId}_${Date.now()}.png`);
-                await this.page!.screenshot({ path: screenshotPath, fullPage: true });
+                await this.page.screenshot({ path: screenshotPath, fullPage: true });
                 SysLogService.info(`[SeeDance] Error screenshot: ${screenshotPath}`);
-            } catch { /* ignore */ }
+            } catch {
+                // ignore screenshot failures
+            }
             throw error;
         }
     }
 
-    /**
-     * Ensure we're logged into SeeDance (剪映 account system).
-     * Supports: Phone, WeChat, Douyin, TikTok login
-     */
     private async ensureLoggedIn(): Promise<void> {
         if (!this.page) return;
 
@@ -153,14 +113,14 @@ export class SeeDanceService {
             waitUntil: 'domcontentloaded',
             timeout: 15000
         });
-        await this.page.waitForTimeout(3000);
+        await this.waitForSettledPage();
 
-        // Check if redirected to login page
         const currentUrl = this.page.url();
-        const needsLogin = currentUrl.includes('/login') || await this.page.evaluate(() => {
+        const needsLogin = currentUrl.includes('/login') || await this.safeEvaluate(() => {
             const body = document.body.textContent || '';
-            return body.includes('登录') && !document.querySelector('[class*="avatar"], [class*="user-info"]');
-        });
+            const hasProfile = !!document.querySelector('[class*="avatar"], [class*="user-info"], [class*="profile"]');
+            return !hasProfile && (body.includes('登录') || body.includes('sign in') || body.includes('login'));
+        }, false);
 
         if (needsLogin) {
             SysLogService.warn('[SeeDance] Not logged in. Please log in manually via the persistent browser profile first.');
@@ -168,13 +128,34 @@ export class SeeDanceService {
             throw new Error('SeeDance requires login. Run login script first to establish session.');
         }
 
-        SysLogService.info('[SeeDance] ✅ Already logged in');
+        SysLogService.info('[SeeDance] Already logged in');
     }
 
-    /**
-     * Input the prompt text.
-     * SeeDance uses a textarea or contenteditable prompt area.
-     */
+    private async assertModeLanding(mode: SeeDanceMode, targetUrl: string): Promise<void> {
+        if (!this.page) return;
+
+        const landing = await this.safeEvaluate(() => ({
+            url: window.location.href,
+            body: (document.body?.innerText || '').slice(0, 4000)
+        }), { url: '', body: '' });
+
+        if (landing.url.includes('/home?tab_name=home')) {
+            const recovered = await this.tryRecoverGeneratorLanding(mode);
+            if (recovered) return;
+            throw new Error(`[SeeDance] Direct mode route ${targetUrl} redirected to the XiaoYunQue home workspace. Current product shape no longer exposes ${mode} as a dedicated path.`);
+        }
+
+        if (/AI 实验室|选择一个AI助手|开始你的对话/i.test(landing.body)) {
+            const recovered = await this.tryRecoverGeneratorLanding(mode);
+            if (recovered) return;
+            throw new Error(`[SeeDance] Direct mode route ${targetUrl} now lands on the AI assistant directory instead of a dedicated video generator.`);
+        }
+
+        if (/全能创作Agent|沉浸式短片|短剧 Agent/i.test(landing.body) && !/生成|创作|下载|导出|视频/i.test(landing.body)) {
+            throw new Error(`[SeeDance] Direct mode route ${targetUrl} landed on a generic home/agent surface instead of a video generation workspace.`);
+        }
+    }
+
     private async inputPrompt(prompt: string): Promise<void> {
         if (!this.page) return;
 
@@ -183,7 +164,6 @@ export class SeeDanceService {
             'textarea[placeholder*="输入" i]',
             'textarea[placeholder*="prompt" i]',
             'textarea[placeholder*="创作" i]',
-            'textarea[placeholder*="想要" i]',
             'textarea',
             '[contenteditable="true"]',
             'input[type="text"][placeholder*="描述" i]',
@@ -194,153 +174,129 @@ export class SeeDanceService {
                 const el = await this.page.$(selector);
                 if (el && await el.isVisible()) {
                     await el.click();
-                    await el.fill('');
+                    if ('fill' in el) {
+                        await el.fill('');
+                    }
                     await el.type(prompt, { delay: 20 });
                     SysLogService.info(`[SeeDance] Prompt entered via: ${selector}`);
                     return;
                 }
-            } catch { continue; }
+            } catch {
+                continue;
+            }
         }
 
-        // Fallback: Find any visible textarea and input
         await this.page.evaluate((text) => {
-            const textareas = document.querySelectorAll('textarea');
-            for (const ta of textareas) {
-                if ((ta as HTMLElement).offsetParent !== null) {
-                    ta.value = text;
-                    ta.dispatchEvent(new Event('input', { bubbles: true }));
-                    ta.dispatchEvent(new Event('change', { bubbles: true }));
-                    return;
-                }
+            const textarea = Array.from(document.querySelectorAll('textarea')).find((el) => (el as HTMLElement).offsetParent !== null) as HTMLTextAreaElement | undefined;
+            if (textarea) {
+                textarea.value = text;
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                textarea.dispatchEvent(new Event('change', { bubbles: true }));
+                return;
             }
-            // Try contenteditable
-            const editables = document.querySelectorAll('[contenteditable="true"]');
-            for (const el of editables) {
-                if ((el as HTMLElement).offsetParent !== null) {
-                    (el as HTMLElement).textContent = text;
-                    el.dispatchEvent(new Event('input', { bubbles: true }));
-                    return;
-                }
+
+            const editable = Array.from(document.querySelectorAll('[contenteditable="true"]')).find((el) => (el as HTMLElement).offsetParent !== null) as HTMLElement | undefined;
+            if (editable) {
+                editable.textContent = text;
+                editable.dispatchEvent(new Event('input', { bubbles: true }));
             }
         }, prompt);
     }
 
-    /**
-     * Handle ByteDance VerifyCenter captcha if triggered.
-     * ByteDance uses TTGCaptcha (slide verify / icon click verify).
-     */
     private async handleCaptcha(): Promise<void> {
         if (!this.page) return;
 
-        const hasCaptcha = await this.page.evaluate(() => {
+        const hasCaptcha = await this.safeEvaluate(() => {
             return !!(
                 document.querySelector('[class*="captcha"]') ||
                 document.querySelector('[class*="verify"]') ||
                 document.querySelector('iframe[src*="verify"]')
             );
-        });
+        }, false);
 
-        if (hasCaptcha) {
-            SysLogService.warn('[SeeDance] ByteDance captcha detected, waiting for auto-solve...');
-            // TTGCaptcha slide verification - wait for it to potentially auto-resolve
-            await this.page.waitForTimeout(10000);
+        if (!hasCaptcha) return;
 
-            const stillBlocked = await this.page.evaluate(() => {
-                return !!(
-                    document.querySelector('[class*="captcha"]') ||
-                    document.querySelector('[class*="verify"]')
-                );
-            });
+        SysLogService.warn('[SeeDance] ByteDance captcha detected, waiting for auto-solve...');
+        await this.page.waitForTimeout(10000);
 
-            if (stillBlocked) {
-                SysLogService.error('[SeeDance] Captcha could not be auto-solved. Manual intervention may be needed.');
-            } else {
-                SysLogService.info('[SeeDance] Captcha resolved ✅');
-            }
+        const stillBlocked = await this.safeEvaluate(() => {
+            return !!(
+                document.querySelector('[class*="captcha"]') ||
+                document.querySelector('[class*="verify"]')
+            );
+        }, false);
+
+        if (stillBlocked) {
+            SysLogService.error('[SeeDance] Captcha could not be auto-solved. Manual intervention may be needed.');
+        } else {
+            SysLogService.info('[SeeDance] Captcha resolved.');
         }
     }
 
-    /**
-     * Configure generation settings based on mode.
-     */
-    private async configureSettings(mode: SeeDanceMode): Promise<void> {
+    private async configureSettings(): Promise<void> {
         if (!this.page) return;
 
-        // Try to set video aspect ratio to 9:16 (Shorts/TikTok format)
-        const ratioTexts = ['9:16', '竖屏', 'Portrait', '短视频'];
+        const ratioTexts = ['9:16', '竖屏', 'Portrait', 'Short Video'];
         for (const text of ratioTexts) {
             try {
                 const btn = await this.page.$(`:text("${text}")`);
                 if (btn && await btn.isVisible()) {
                     await btn.click();
-                    SysLogService.info(`[SeeDance] Set aspect ratio: ${text}`);
                     await this.page.waitForTimeout(500);
                     break;
                 }
-            } catch { continue; }
+            } catch {
+                continue;
+            }
         }
 
-        // Try to set HD quality if available
-        const qualityTexts = ['高清', 'HD', '1080p', '高质量'];
+        const qualityTexts = ['高清', 'HD', '1080p'];
         for (const text of qualityTexts) {
             try {
                 const btn = await this.page.$(`:text("${text}")`);
                 if (btn && await btn.isVisible()) {
                     await btn.click();
-                    SysLogService.info(`[SeeDance] Set quality: ${text}`);
                     await this.page.waitForTimeout(500);
                     break;
                 }
-            } catch { continue; }
+            } catch {
+                continue;
+            }
         }
     }
 
-    /**
-     * Click the generate/create button.
-     */
     private async clickGenerate(): Promise<void> {
         if (!this.page) return;
 
-        const buttonTexts = [
-            '生成', '开始生成', '立即生成', '创作', '开始创作',
-            'Generate', 'Create', 'Start', '生成视频'
-        ];
-
+        const buttonTexts = ['生成', '立即生成', '开始生成', '创作', 'Generate', 'Create', 'Start'];
         for (const text of buttonTexts) {
             try {
                 const btn = await this.page.$(`:text("${text}")`);
                 if (btn && await btn.isVisible()) {
                     await btn.click();
-                    SysLogService.info(`[SeeDance] Clicked: "${text}"`);
                     await this.page.waitForTimeout(2000);
                     return;
                 }
-            } catch { continue; }
+            } catch {
+                continue;
+            }
         }
 
-        // Fallback: find primary action button
         await this.page.evaluate(() => {
-            const btns = Array.from(document.querySelectorAll(
-                'button[class*="primary"], button[class*="submit"], button[class*="generate"], button[class*="create"]'
-            ));
+            const btns = Array.from(document.querySelectorAll('button[class*="primary"], button[class*="submit"], button[class*="generate"], button[class*="create"]'));
             const btn = btns.find(b => (b as HTMLElement).offsetParent !== null);
             if (btn) (btn as HTMLElement).click();
         });
     }
 
-    /**
-     * Wait for video generation to complete.
-     * SeeDance may redirect to /history when generation starts.
-     */
     private async waitForGeneration(channelId: string, maxWaitMs = 300000): Promise<boolean> {
         if (!this.page) return false;
         const startTime = Date.now();
 
         while (Date.now() - startTime < maxWaitMs) {
-            const status = await this.page.evaluate(() => {
+            const status = await this.safeEvaluate(() => {
                 const body = document.body.textContent || '';
 
-                // Check for video element
                 const videos = document.querySelectorAll('video');
                 for (const v of videos) {
                     if (v.src && (v.src.startsWith('http') || v.src.startsWith('blob:'))) {
@@ -348,40 +304,38 @@ export class SeeDanceService {
                     }
                 }
 
-                // Check for download/save button
-                const hasDownload = document.querySelector(
-                    'button:has-text("下载"), button:has-text("Download"), [class*="download"], a[download]'
-                );
+                const hasDownload = Array.from(document.querySelectorAll('button, a, [class*="download"]')).find((el) => {
+                    if (el instanceof HTMLAnchorElement && el.hasAttribute('download')) return true;
+                    const text = (el.textContent || '').toLowerCase();
+                    const className = (el.getAttribute('class') || '').toLowerCase();
+                    return text.includes('download') || className.includes('download');
+                });
                 if (hasDownload) return 'DOWNLOAD_READY';
 
-                // Check for completion text
-                if (body.match(/生成完成|生成成功|已完成|视频已|creation complete/i)) {
+                if (body.match(/生成完成|创作完成|creation complete|video ready|download/i)) {
                     return 'COMPLETED';
                 }
 
-                // Check for progress
                 const progressMatch = body.match(/(\d+)\s*%/);
                 if (progressMatch) return `PROGRESS:${progressMatch[1]}`;
 
-                // Check for queue/generating states
-                if (body.match(/生成中|排队中|处理中|rendering|generating|queued|创作中/i)) {
+                if (body.match(/生成中|排队中|处理中|rendering|generating|queued|processing/i)) {
                     return 'GENERATING';
                 }
 
-                // Check for errors
-                if (body.match(/生成失败|失败|错误|error|failed|额度不足|次数不足/i)) {
+                if (body.match(/失败|错误|error|failed|quota|limit/i)) {
                     return 'ERROR';
                 }
 
                 return 'WAITING';
-            });
+            }, 'WAITING');
 
             if (status === 'VIDEO_READY' || status === 'DOWNLOAD_READY' || status === 'COMPLETED') {
-                SysLogService.info(`[SeeDance] [${channelId}] ✅ Video generation complete!`);
+                SysLogService.info(`[SeeDance] [${channelId}] Video generation complete.`);
                 return true;
             }
             if (status === 'ERROR') {
-                SysLogService.error(`[SeeDance] [${channelId}] ❌ Generation error detected`);
+                SysLogService.error(`[SeeDance] [${channelId}] Generation error detected`);
                 return false;
             }
             if (status.startsWith('PROGRESS:')) {
@@ -391,17 +345,17 @@ export class SeeDanceService {
                 SysLogService.info(`[SeeDance] [${channelId}] ${status} (${elapsed}s)`);
             }
 
-            // Check if redirected to history page (common for async generation)
             const currentUrl = this.page.url();
             if (!currentUrl.includes('/history') && (Date.now() - startTime) > 10000) {
-                // Navigate to history to check for completed videos
                 try {
                     await this.page.goto(`${this.BASE_URL}/history`, {
                         waitUntil: 'domcontentloaded',
                         timeout: 10000
                     });
-                    await this.page.waitForTimeout(3000);
-                } catch { /* stay on current page */ }
+                    await this.waitForSettledPage();
+                } catch {
+                    // stay on current page
+                }
             }
 
             await this.page.waitForTimeout(5000);
@@ -410,15 +364,10 @@ export class SeeDanceService {
         return false;
     }
 
-    /**
-     * Download the generated video.
-     * Tries: download button → video src → blob → history page extraction.
-     */
     private async downloadResult(channelId: string): Promise<string> {
         if (!this.page) throw new Error('Page not initialized');
         const outputPath = path.join(this.downloadDir, `seedance_${channelId}_${Date.now()}.mp4`);
 
-        // Strategy 1: Click download button
         try {
             const downloadTexts = ['下载', 'Download', '保存', '导出'];
             for (const text of downloadTexts) {
@@ -439,8 +388,7 @@ export class SeeDanceService {
             SysLogService.warn('[SeeDance] Download button approach failed...');
         }
 
-        // Strategy 2: Extract video source URL
-        const videoSrc = await this.page.evaluate(() => {
+        const videoSrc = await this.safeEvaluate(() => {
             const videos = document.querySelectorAll('video');
             for (const v of videos) {
                 if (v.src && v.src.startsWith('http')) return v.src;
@@ -449,11 +397,10 @@ export class SeeDanceService {
                     if (s.src && s.src.startsWith('http')) return s.src;
                 }
             }
-            // ByteDance often uses xgplayer, check its internal state
             const xgplayer = (window as any).__xgplayer__;
             if (xgplayer && xgplayer.url) return xgplayer.url;
             return null;
-        });
+        }, null as string | null);
 
         if (videoSrc) {
             SysLogService.info(`[SeeDance] Downloading from: ${videoSrc.substring(0, 80)}...`);
@@ -464,8 +411,7 @@ export class SeeDanceService {
             return outputPath;
         }
 
-        // Strategy 3: Blob URL extraction
-        const blobData = await this.page.evaluate(async () => {
+        const blobData = await this.safeEvaluate(async () => {
             const videos = document.querySelectorAll('video');
             for (const v of videos) {
                 if (v.src && v.src.startsWith('blob:')) {
@@ -477,11 +423,13 @@ export class SeeDanceService {
                             reader.onloadend = () => resolve(reader.result as string);
                             reader.readAsDataURL(blob);
                         });
-                    } catch { continue; }
+                    } catch {
+                        continue;
+                    }
                 }
             }
             return null;
-        });
+        }, null as string | null);
 
         if (blobData) {
             const base64 = blobData.split(',')[1];
@@ -493,9 +441,6 @@ export class SeeDanceService {
         throw new Error('Could not download generated video from SeeDance');
     }
 
-    /**
-     * Cleanup browser context.
-     */
     public async cleanup(): Promise<void> {
         if (this.context) {
             await this.context.close();
@@ -503,5 +448,74 @@ export class SeeDanceService {
             this.page = null;
             SysLogService.info('[SeeDance] Browser context closed.');
         }
+    }
+
+    private async tryRecoverGeneratorLanding(mode: SeeDanceMode): Promise<boolean> {
+        if (!this.page) return false;
+
+        const candidateUrl = await this.safeEvaluate((modeName) => {
+            const keywords = [String(modeName).toLowerCase(), 'video', 'generate', 'create'];
+            const anchors = Array.from(document.querySelectorAll('a[href]'));
+
+            for (const node of anchors) {
+                const anchor = node as HTMLAnchorElement;
+                const href = (anchor.href || anchor.getAttribute('href') || '').toLowerCase();
+                const text = (anchor.textContent || '').toLowerCase();
+                if (keywords.some(keyword => href.includes(keyword) || text.includes(keyword))) {
+                    return anchor.href || anchor.getAttribute('href');
+                }
+            }
+
+            return null;
+        }, null as string | null, mode);
+
+        if (!candidateUrl) return false;
+
+        const absoluteUrl = candidateUrl.startsWith('http')
+            ? candidateUrl
+            : new URL(candidateUrl, this.BASE_URL).toString();
+
+        SysLogService.info(`[SeeDance] Recovered generator route: ${absoluteUrl}`);
+        await this.page.goto(absoluteUrl, {
+            waitUntil: 'domcontentloaded',
+            timeout: 20000
+        });
+        await this.waitForSettledPage();
+
+        return this.safeEvaluate(() => {
+            const body = (document.body?.innerText || '').toLowerCase();
+            return body.includes('download') || body.includes('generate') || body.includes('video') || !!document.querySelector('textarea, [contenteditable="true"], video');
+        }, false);
+    }
+
+    private async waitForSettledPage(extraDelayMs = 1500): Promise<void> {
+        if (!this.page) return;
+
+        await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
+        await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
+        await this.page.waitForTimeout(extraDelayMs);
+    }
+
+    private async safeEvaluate<T, TArg = void>(fn: (arg: TArg) => T | Promise<T>, fallback: T, arg?: TArg): Promise<T> {
+        if (!this.page) return fallback;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                return await this.page.evaluate(fn as any, arg as any);
+            } catch (error: any) {
+                if (!this.isNavigationInterruption(error) || attempt === 2) {
+                    throw error;
+                }
+                SysLogService.warn('[SeeDance] Evaluation interrupted by navigation. Retrying...');
+                await this.waitForSettledPage(1000);
+            }
+        }
+
+        return fallback;
+    }
+
+    private isNavigationInterruption(error: any): boolean {
+        const message = String(error?.message || error || '');
+        return message.includes('Execution context was destroyed') || message.includes('Cannot find context with specified id');
     }
 }

@@ -1,0 +1,74 @@
+{
+  "timestamp": "2026-04-10T15:08:17.735Z",
+  "results": [
+    {
+      "step": "浏览器可执行文件",
+      "status": "PASS",
+      "details": "路径: C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    },
+    {
+      "step": "浏览器进程启动",
+      "status": "PASS",
+      "details": "Chromium launch 成功"
+    },
+    {
+      "step": "浏览器上下文创建",
+      "status": "PASS",
+      "details": "视口: 1920x1080, 语言: zh-CN"
+    },
+    {
+      "step": "新页面创建",
+      "status": "PASS",
+      "details": "Page 实例化成功"
+    },
+    {
+      "step": "YouTube Studio 导航",
+      "status": "PASS",
+      "details": "当前 URL: https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fwww.yout..."
+    },
+    {
+      "step": "截图保存",
+      "status": "PASS",
+      "details": "路径: g:\\MCN Fleet\\matrix_verify_youtube_access.png"
+    },
+    {
+      "step": "YouTube 登录状态",
+      "status": "WARN",
+      "details": "未登录，显示登录页面"
+    },
+    {
+      "step": "手动登录完成",
+      "status": "PASS",
+      "details": "检测到已登录，当前 URL: https://studio.youtube.com/"
+    },
+    {
+      "step": "频道 ID 提取",
+      "status": "WARN",
+      "details": "未能提取 Channel ID"
+    },
+    {
+      "step": "Cookies 保存",
+      "status": "PASS",
+      "details": "保存了 40 个 cookies"
+    },
+    {
+      "step": "页面元素检测",
+      "status": "WARN",
+      "details": "未找到 Create 按钮"
+    },
+    {
+      "step": "最终截图",
+      "status": "PASS",
+      "details": "路径: g:\\MCN Fleet\\matrix_verify_final.png"
+    }
+  ],
+  "screenshots": [
+    "g:\\MCN Fleet\\matrix_verify_youtube_access.png",
+    "g:\\MCN Fleet\\matrix_verify_final.png"
+  ],
+  "summary": {
+    "pass": 9,
+    "warn": 3,
+    "fail": 0
+  }
+}

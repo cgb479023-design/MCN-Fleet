@@ -1,15 +1,27 @@
-import { chromium, Browser } from 'playwright';
+import { chromium } from 'playwright';
 import { SysLogService } from './sysLogService';
 
 export interface Telemetry {
   viewCount: number;
   commentCount: number;
+  likeCount: number;
+  videoDurationSeconds: number;
   realApv: number;
+  timestamp: number;
+  source?: 'PUBLIC_WATCH_PAGE' | 'STUDIO_ANALYTICS' | 'STUDIO_ASK_AI' | 'FALLBACK';
+  retentionRate?: number;
+  avdPercent?: number;
+  first3sHold?: number;
+  completionRate?: number;
+  firstHourVelocity?: number;
+  shortsFeedShare?: number;
+  rewatchRatio?: number;
+  studioMetricConfidence?: number;
 }
 
 export class SensoryObserver {
   /**
-   * 物理感知：抓取视频真实表现并转化为 APV 评分
+   * Physical telemetry scrape for public YouTube performance proxies.
    */
   public async observe(videoUrl: string): Promise<Telemetry> {
     const browser = await chromium.launch({ headless: true });
@@ -17,29 +29,69 @@ export class SensoryObserver {
     const page = await context.newPage();
 
     try {
-      SysLogService.info(`[Sensory] 正在感知目标意志表现: ${videoUrl}`);
-      await page.goto(videoUrl, { waitUntil: 'networkidle' });
+      SysLogService.info(`[Sensory] Observing public performance signal: ${videoUrl}`);
+      await page.goto(videoUrl, { waitUntil: 'commit', timeout: 45000 });
+      await page.locator('body').waitFor({ state: 'attached', timeout: 15000 }).catch(() => undefined);
+      await page.waitForTimeout(3000);
 
-      // 抓取播放量 (YouTube 示例选择器)
       const viewText = await page.innerText('tp-yt-paper-tooltip#tooltip').catch(() => '0');
       const viewCount = parseInt(viewText.replace(/[^0-9]/g, '')) || 0;
 
-      // 抓取评论数
-      await page.evaluate(() => window.scrollBy(0, 600)); // 滚动以加载评论区
+      await page.evaluate(() => window.scrollBy(0, 600));
       const commentText = await page.innerText('ytd-comments-header-renderer #count span:first-child').catch(() => '0');
       const commentCount = parseInt(commentText.replace(/[^0-9]/g, '')) || 0;
 
-      // 计算真实 APV (算法公式: Views/1000 + Comments/10)
-      const realApv = (viewCount / 1000) + (commentCount / 10);
+      const likeLabel = await page.getAttribute('button[aria-label*="like"], button[title*="like"]', 'aria-label').catch(() => null);
+      const likeCount = parseInt((likeLabel || '').replace(/[^0-9]/g, '')) || 0;
 
-      SysLogService.info(`[Sensory] 感知完成。Views: ${viewCount}, Comments: ${commentCount}, Real APV: ${realApv.toFixed(2)}`);
+      const videoDurationSeconds = await page.evaluate(() => {
+        const video = document.querySelector('video') as HTMLVideoElement | null;
+        if (video && Number.isFinite(video.duration) && video.duration > 0) {
+          return Math.round(video.duration);
+        }
 
-      return { viewCount, commentCount, realApv };
+        const isoDuration = document.querySelector('meta[itemprop="duration"]')?.getAttribute('content') || '';
+        const match = isoDuration.match(/PT(?:(\d+)M)?(?:(\d+)S)?/i);
+        if (!match) return 0;
+
+        const minutes = parseInt(match[1] || '0', 10);
+        const seconds = parseInt(match[2] || '0', 10);
+        return (minutes * 60) + seconds;
+      }).catch(() => 0);
+
+      const realApv = SensoryObserver.computePublicApv(viewCount, commentCount, likeCount);
+
+      SysLogService.info(
+        `[Sensory] Observation complete. Views: ${viewCount}, Likes: ${likeCount}, Comments: ${commentCount}, Real APV: ${realApv.toFixed(2)}`
+      );
+
+      return {
+        viewCount,
+        commentCount,
+        likeCount,
+        videoDurationSeconds,
+        realApv,
+        timestamp: Date.now(),
+        source: 'PUBLIC_WATCH_PAGE'
+      };
     } catch (error: any) {
-      SysLogService.error('[Sensory] 感知中断，无法连接真实世界。', { error: error.message });
-      return { viewCount: 0, commentCount: 0, realApv: 1.0 }; // Fallback to baseline
+      SysLogService.error('[Sensory] Observation failed.', { error: error.message });
+      return {
+        viewCount: 0,
+        commentCount: 0,
+        likeCount: 0,
+        videoDurationSeconds: 0,
+        realApv: 0,
+        timestamp: Date.now(),
+        source: 'FALLBACK'
+      };
     } finally {
       await browser.close();
     }
+  }
+
+  public static computePublicApv(viewCount: number, commentCount: number, likeCount: number): number {
+    if (!Number.isFinite(viewCount) || viewCount <= 0) return 0;
+    return (viewCount / 1000) + (Math.max(0, commentCount) / 10) + (Math.max(0, likeCount) / 200);
   }
 }

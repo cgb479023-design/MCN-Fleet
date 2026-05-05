@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { SysLogService } from './sysLogService';
 import { StealthProfile } from '../matrix/StealthProfile';
+import { VideoPromptSanitizer } from './VideoPromptSanitizer';
 
 /**
  * GoogleFlowService — Real AI video generation via Google Flow (Playwright automation)
@@ -80,8 +81,9 @@ export class GoogleFlowService {
             style?: string;
         } = {}
     ): Promise<string> {
+        const sanitizedPrompt = VideoPromptSanitizer.sanitize(prompt, `googleflow:${channelId}`);
         SysLogService.info(`[GoogleFlow] [${channelId}] Starting video generation...`);
-        SysLogService.info(`[GoogleFlow] [${channelId}] Prompt: "${prompt.substring(0, 80)}..."`);
+        SysLogService.info(`[GoogleFlow] [${channelId}] Prompt: "${sanitizedPrompt.substring(0, 80)}..."`);
 
         await this.init();
         if (!this.page) throw new Error('[GoogleFlow] Browser page not initialized');
@@ -93,7 +95,7 @@ export class GoogleFlowService {
                 waitUntil: 'domcontentloaded',
                 timeout: 20000
             });
-            await this.page.waitForTimeout(3000);
+            await this.waitForSettledPage();
 
             // Check if logged in (look for user avatar or "Sign in" button)
             const needsLogin = await this.page.evaluate(() => {
@@ -117,11 +119,11 @@ export class GoogleFlowService {
                     timeout: 15000
                 });
             }
-            await this.page.waitForTimeout(3000);
+            await this.waitForSettledPage();
 
             // 3. Input prompt - try multiple selector strategies
             SysLogService.info(`[GoogleFlow] [${channelId}] Inputting creative prompt...`);
-            const fullPrompt = this.buildPrompt(prompt, options);
+            const fullPrompt = this.buildPrompt(sanitizedPrompt, options);
             await this.inputPrompt(fullPrompt);
             await this.page.waitForTimeout(1000);
 
@@ -231,7 +233,7 @@ export class GoogleFlowService {
         const startTime = Date.now();
 
         while (Date.now() - startTime < maxWaitMs) {
-            const status = await this.page.evaluate(() => {
+            const status = await this.safeEvaluate(() => {
                 const text = document.body.textContent || '';
 
                 // Check for completion indicators
@@ -251,7 +253,7 @@ export class GoogleFlowService {
                 if (videos.length > 0) return 'VIDEO_ELEMENT';
 
                 return 'GENERATING';
-            });
+            }, 'GENERATING');
 
             if (status === 'DONE' || status === 'VIDEO_ELEMENT') {
                 SysLogService.info(`[GoogleFlow] [${channelId}] ✅ Generation complete!`);
@@ -380,5 +382,36 @@ export class GoogleFlowService {
             this.page = null;
             SysLogService.info('[GoogleFlow] Browser context closed.');
         }
+    }
+
+    private async waitForSettledPage(extraDelayMs = 1500): Promise<void> {
+        if (!this.page) return;
+
+        await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
+        await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
+        await this.page.waitForTimeout(extraDelayMs);
+    }
+
+    private async safeEvaluate<T>(fn: () => T, fallback: T, retries = 3): Promise<T> {
+        if (!this.page) return fallback;
+
+        for (let attempt = 0; attempt < retries; attempt++) {
+            try {
+                return await this.page.evaluate(fn);
+            } catch (error: any) {
+                if (!this.isNavigationInterruption(error) || attempt === retries - 1) {
+                    throw error;
+                }
+                SysLogService.warn('[GoogleFlow] Evaluation interrupted by navigation. Retrying...');
+                await this.waitForSettledPage(1000);
+            }
+        }
+
+        return fallback;
+    }
+
+    private isNavigationInterruption(error: any): boolean {
+        const message = String(error?.message || error || '');
+        return message.includes('Execution context was destroyed') || message.includes('Cannot find context with specified id');
     }
 }

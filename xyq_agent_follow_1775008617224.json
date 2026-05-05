@@ -1,0 +1,393 @@
+[
+  {
+    "t": "2026-04-01T01:57:11.560Z",
+    "label": "loaded_feature_page",
+    "snap": {
+      "url": "https://xyq.jianying.com/home?tab_name=home&source=home&mode=create&feature=seedance2.0",
+      "body": "短剧 Agent 重磅上线，全面接入 Seedance2.0，多剧集一键直出，更聪明、更懂戏、效果更惊艳！立即体验\n1208\n会员\n新对话\n资产库\n历史记录\n全部\n今天\n未来机械鲨破霓虹海\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n昨天\n时间相关疑问\n全能创作Agent\n未来机械鲨科普\n全能创作Agent\n更早\nANTIGRAVITY科幻电影分镜\n全能创作Agent\n狗变史前怪物动画\n沉浸式短片\n武士与守卫战斗\n沉浸式短片\n赛博恐龙跃出超市\n沉浸式短片\nAI骷髅狗绑架事件\n全能创作Agent\n女子洗车遇闹剧\n沉浸式短片\n邵氏武侠对决\n马神史诗奇幻视频\n赛博朋克末日觉醒视频\n马年书法祝福视频\n沉浸式短片\n美女跳青绿古典舞\n沉浸式短片\nHi CGB2023，小云雀助你爆款马上成片\n\n\n\n\nAgent 模式\n美短猫的温暖日常\n新中式文化宣传视频\n常用功能\nNew\n短剧 Agent\nSeedance 2.0 多剧集一键成片\nSeedance 2.0\n首发试用\n爆款复刻\n自动解析爆点，参考文案/主题/画风\n一镜到底\n多张图片生成连续自然的转场\n动作模仿\n使用你的角色模仿动作视频",
+      "videos": [
+        {
+          "i": 0,
+          "src": "https://lf-xiaoyunque.jianying.com/obj/pippit-app-buz/xiaoyunque_web/pippit-loading.mp4",
+          "cls": "logoIconMedia-xWbJdX logoIconVideo-k5nygM"
+        }
+      ],
+      "buttons": [
+        {
+          "i": 0,
+          "text": "",
+          "cls": "nestAgentBannerClose-pOvaee"
+        },
+        {
+          "i": 1,
+          "text": "",
+          "cls": "historyToggleBtn-T37qBc"
+        },
+        {
+          "i": 2,
+          "text": "1208",
+          "cls": "pointsBadgeButton-q6uUWc pointsComboButton-h4Hybk"
+        },
+        {
+          "i": 3,
+          "text": "会员",
+          "cls": "subscriptionComboButton-IHEiAj"
+        },
+        {
+          "i": 4,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 5,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 6,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square userButton-IWozHg "
+        },
+        {
+          "i": 7,
+          "text": "新对话",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square newChatBtn-OHMqsd"
+        },
+        {
+          "i": 8,
+          "text": "资产库",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square assetLibraryBtn-Mro36L"
+        },
+        {
+          "i": 9,
+          "text": "",
+          "cls": "triggerButton-bisRxS configButton-zq1hk4"
+        },
+        {
+          "i": 10,
+          "text": "",
+          "cls": "triggerButton-EzNPDg"
+        },
+        {
+          "i": 11,
+          "text": "",
+          "cls": "rewritePromptButton-ZMRnB2"
+        },
+        {
+          "i": 12,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square lv-btn-disabled createButton-z2MuSL"
+        },
+        {
+          "i": 13,
+          "text": "美短猫的温暖日常",
+          "cls": "sugPromptItem-uYkWDp"
+        },
+        {
+          "i": 14,
+          "text": "新中式文化宣传视频",
+          "cls": "sugPromptItem-uYkWDp"
+        },
+        {
+          "i": 15,
+          "text": "",
+          "cls": "scrollArrow-cT25ht scrollArrowRight-IvI4h4"
+        },
+        {
+          "i": 16,
+          "text": "New短剧 AgentSeedance 2.0 多剧集一键成片",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ featureCardNovel-nugJsW"
+        },
+        {
+          "i": 17,
+          "text": "Seedance 2.0首发试用",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        },
+        {
+          "i": 18,
+          "text": "爆款复刻自动解析爆点，参考文案/主题/画风",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        },
+        {
+          "i": 19,
+          "text": "一镜到底多张图片生成连续自然的转场",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        },
+        {
+          "i": 20,
+          "text": "动作模仿使用你的角色模仿动作视频",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        }
+      ]
+    }
+  },
+  {
+    "t": "2026-04-01T01:57:13.838Z",
+    "label": "prompt_injected",
+    "snap": {
+      "url": "https://xyq.jianying.com/home?tab_name=home&source=home&mode=create&feature=seedance2.0",
+      "body": "短剧 Agent 重磅上线，全面接入 Seedance2.0，多剧集一键直出，更聪明、更懂戏、效果更惊艳！立即体验\n1208\n会员\n新对话\n资产库\n历史记录\n全部\n今天\n未来机械鲨破霓虹海\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n昨天\n时间相关疑问\n全能创作Agent\n未来机械鲨科普\n全能创作Agent\n更早\nANTIGRAVITY科幻电影分镜\n全能创作Agent\n狗变史前怪物动画\n沉浸式短片\n武士与守卫战斗\n沉浸式短片\n赛博恐龙跃出超市\n沉浸式短片\nAI骷髅狗绑架事件\n全能创作Agent\n女子洗车遇闹剧\n沉浸式短片\n邵氏武侠对决\n马神史诗奇幻视频\n赛博朋克末日觉醒视频\n马年书法祝福视频\n沉浸式短片\n美女跳青绿古典舞\n沉浸式短片\nHi CGB2023，小云雀助你爆款马上成片\n\n?????????????????????????? 9:16 ????? 5 ? 10 ????????????????Wait! A futuristic mechanical shark breaching through a neon cyber-ocean.\n\nAgent 模式\n潮汕功夫茶宣传片\n特摄风猫狗大战\n猫狗偷玩手机一秒装睡\n小猫去旅游\n常用功能\nNew\n短剧 Agent\nSeedance 2.0 多剧集一键成片\nSeedance 2.0\n首发试用\n爆款复刻\n自动解析爆点，参考文案/主题/画风\n一镜到底\n多张图片生成连续自然的转场\n动作模仿\n使用你的角色模仿动作视频",
+      "videos": [
+        {
+          "i": 0,
+          "src": "https://lf-xiaoyunque.jianying.com/obj/pippit-app-buz/xiaoyunque_web/pippit-loading.mp4",
+          "cls": "logoIconMedia-xWbJdX logoIconVideo-k5nygM"
+        }
+      ],
+      "buttons": [
+        {
+          "i": 0,
+          "text": "",
+          "cls": "nestAgentBannerClose-pOvaee"
+        },
+        {
+          "i": 1,
+          "text": "",
+          "cls": "historyToggleBtn-T37qBc"
+        },
+        {
+          "i": 2,
+          "text": "1208",
+          "cls": "pointsBadgeButton-q6uUWc pointsComboButton-h4Hybk"
+        },
+        {
+          "i": 3,
+          "text": "会员",
+          "cls": "subscriptionComboButton-IHEiAj"
+        },
+        {
+          "i": 4,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 5,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 6,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square userButton-IWozHg "
+        },
+        {
+          "i": 7,
+          "text": "新对话",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square newChatBtn-OHMqsd"
+        },
+        {
+          "i": 8,
+          "text": "资产库",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square assetLibraryBtn-Mro36L"
+        },
+        {
+          "i": 9,
+          "text": "",
+          "cls": "triggerButton-bisRxS configButton-zq1hk4"
+        },
+        {
+          "i": 10,
+          "text": "",
+          "cls": "triggerButton-EzNPDg"
+        },
+        {
+          "i": 11,
+          "text": "",
+          "cls": "rewritePromptButton-ZMRnB2"
+        },
+        {
+          "i": 12,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square createButton-z2MuSL"
+        },
+        {
+          "i": 13,
+          "text": "潮汕功夫茶宣传片",
+          "cls": "sugPromptItem-uYkWDp"
+        },
+        {
+          "i": 14,
+          "text": "特摄风猫狗大战",
+          "cls": "sugPromptItem-uYkWDp"
+        },
+        {
+          "i": 15,
+          "text": "猫狗偷玩手机一秒装睡",
+          "cls": "sugPromptItem-uYkWDp"
+        },
+        {
+          "i": 16,
+          "text": "小猫去旅游",
+          "cls": "sugPromptItem-uYkWDp"
+        },
+        {
+          "i": 17,
+          "text": "",
+          "cls": "scrollArrow-cT25ht scrollArrowRight-IvI4h4"
+        },
+        {
+          "i": 18,
+          "text": "New短剧 AgentSeedance 2.0 多剧集一键成片",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ featureCardNovel-nugJsW"
+        },
+        {
+          "i": 19,
+          "text": "Seedance 2.0首发试用",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        },
+        {
+          "i": 20,
+          "text": "爆款复刻自动解析爆点，参考文案/主题/画风",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        },
+        {
+          "i": 21,
+          "text": "一镜到底多张图片生成连续自然的转场",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        },
+        {
+          "i": 22,
+          "text": "动作模仿使用你的角色模仿动作视频",
+          "cls": "lv-btn lv-btn-text lv-btn-size-default lv-btn-shape-square featureCard-ilwyvQ "
+        }
+      ]
+    }
+  },
+  {
+    "t": "2026-04-01T01:57:17.240Z",
+    "label": "3s_after_click",
+    "snap": {
+      "url": "https://xyq.jianying.com/home?tab_name=integrated-agent&thread_id=aad6c529-574f-4a70-a741-202f59972f53&source=home_prompt&entrance_from=home",
+      "body": "短剧 Agent 重磅上线，全面接入 Seedance2.0，多剧集一键直出，更聪明、更懂戏、效果更惊艳！立即体验\n1208\n会员\n新对话\n资产库\n历史记录\n全部\n今天\n未来机械鲨破霓虹海\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n昨天\n时间相关疑问\n全能创作Agent\n未来机械鲨科普\n全能创作Agent\n更早\nANTIGRAVITY科幻电影分镜\n全能创作Agent\n狗变史前怪物动画\n沉浸式短片\n武士与守卫战斗\n沉浸式短片\n赛博恐龙跃出超市\n沉浸式短片\nAI骷髅狗绑架事件\n全能创作Agent\n女子洗车遇闹剧\n沉浸式短片\n邵氏武侠对决\n马神史诗奇幻视频\n赛博朋克末日觉醒视频\n马年书法祝福视频\n沉浸式短片\n美女跳青绿古典舞\n沉浸式短片\n\n\n\n\n自动\n生成任务已启动",
+      "videos": [],
+      "buttons": [
+        {
+          "i": 0,
+          "text": "",
+          "cls": "nestAgentBannerClose-pOvaee"
+        },
+        {
+          "i": 1,
+          "text": "",
+          "cls": "historyToggleBtn-T37qBc"
+        },
+        {
+          "i": 2,
+          "text": "1208",
+          "cls": "pointsBadgeButton-q6uUWc pointsComboButton-h4Hybk"
+        },
+        {
+          "i": 3,
+          "text": "会员",
+          "cls": "subscriptionComboButton-IHEiAj"
+        },
+        {
+          "i": 4,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 5,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 6,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square userButton-IWozHg "
+        },
+        {
+          "i": 7,
+          "text": "新对话",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square newChatBtn-OHMqsd"
+        },
+        {
+          "i": 8,
+          "text": "资产库",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square assetLibraryBtn-Mro36L"
+        },
+        {
+          "i": 9,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square lv-btn-icon-only shareBtn-lujuSm "
+        },
+        {
+          "i": 10,
+          "text": "",
+          "cls": "lv-btn lv-btn-primary lv-btn-size-default lv-btn-shape-square lv-btn-disabled sc-dPZUQH cpBuQK"
+        }
+      ]
+    }
+  },
+  {
+    "t": "2026-04-01T01:57:24.380Z",
+    "label": "10s_after_click",
+    "snap": {
+      "url": "https://xyq.jianying.com/home?tab_name=integrated-agent&thread_id=aad6c529-574f-4a70-a741-202f59972f53&source=home_prompt&entrance_from=home",
+      "body": "短剧 Agent 重磅上线，全面接入 Seedance2.0，多剧集一键直出，更聪明、更懂戏、效果更惊艳！立即体验\n1208\n会员\n新对话\n资产库\n历史记录\n全部\n今天\n机械鲨鱼科幻场景\n全能创作Agent\n未来机械鲨破霓虹海\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n机械鲨鱼科幻场景\n全能创作Agent\n昨天\n时间相关疑问\n全能创作Agent\n未来机械鲨科普\n全能创作Agent\n更早\nANTIGRAVITY科幻电影分镜\n全能创作Agent\n狗变史前怪物动画\n沉浸式短片\n武士与守卫战斗\n沉浸式短片\n赛博恐龙跃出超市\n沉浸式短片\nAI骷髅狗绑架事件\n全能创作Agent\n女子洗车遇闹剧\n沉浸式短片\n邵氏武侠对决\n马神史诗奇幻视频\n赛博朋克末日觉醒视频\n马年书法祝福视频\n沉浸式短片\n美女跳青绿古典舞\n沉浸式短片\n?????????????????????????? 9:16 ????? 5 ? 10 ????????????????Wait! A futuristic mechanical shark breaching through a neon cyber-ocean.\n2026/4/1 09:57:19\n这是一个片段视频任务，我先学习相关技能再进行后续任务。\n\n工具调用\n1 项已完成\n技能学习\n正在加载技能: 视频生成\n\n\n\n\n自动",
+      "videos": [],
+      "buttons": [
+        {
+          "i": 0,
+          "text": "",
+          "cls": "nestAgentBannerClose-pOvaee"
+        },
+        {
+          "i": 1,
+          "text": "",
+          "cls": "historyToggleBtn-T37qBc"
+        },
+        {
+          "i": 2,
+          "text": "1208",
+          "cls": "pointsBadgeButton-q6uUWc pointsComboButton-h4Hybk"
+        },
+        {
+          "i": 3,
+          "text": "会员",
+          "cls": "subscriptionComboButton-IHEiAj"
+        },
+        {
+          "i": 4,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 5,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square headerIconBtn-msLUmW"
+        },
+        {
+          "i": 6,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square userButton-IWozHg "
+        },
+        {
+          "i": 7,
+          "text": "新对话",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square newChatBtn-OHMqsd"
+        },
+        {
+          "i": 8,
+          "text": "资产库",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square assetLibraryBtn-Mro36L"
+        },
+        {
+          "i": 9,
+          "text": "",
+          "cls": "lv-btn lv-btn-secondary lv-btn-size-default lv-btn-shape-square lv-btn-icon-only shareBtn-lujuSm "
+        },
+        {
+          "i": 10,
+          "text": "工具调用1 项已完成",
+          "cls": "groupHeader-MeiSIn"
+        },
+        {
+          "i": 11,
+          "text": "",
+          "cls": "lv-btn lv-btn-primary lv-btn-size-default lv-btn-shape-square sendMessageTool-YaGnl3 "
+        }
+      ]
+    }
+  }
+]

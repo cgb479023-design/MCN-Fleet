@@ -25,10 +25,66 @@ interface LogEntry {
   mediaCaption?: string;
 }
 
+interface RetentionSnapshot {
+  id: string;
+  channelId: string;
+  videoUrl: string;
+  retentionRate: number;
+  avdPercent: number;
+  first3sHold: number;
+  completionRate: number;
+  engagementVelocity: number;
+  likeRate: number;
+  commentRate: number;
+  trendAlignment: number;
+  genomeSignature: string;
+  createdAt: number;
+}
+
+interface RankedGene {
+  id: string;
+  sourceChannel: string;
+  apv: number;
+  keywords: string[];
+  promptStructure: string;
+  timestamp: number;
+  selectionScore: number;
+  retentionScore: number;
+  fitnessStatus?: 'elite' | 'active' | 'testing' | 'pruned';
+}
+
+interface PrunedGene {
+  geneId: string;
+  sourceChannel: string;
+  status: 'pruned';
+  failureReasons: string;
+  selectionScore: number;
+  retentionScore: number;
+  lastApv: number;
+  lastRetentionRate: number;
+  lastTrendAlignment: number;
+  updatedAt: number;
+  promptStructure: string;
+  keywords: string;
+}
+
+interface FailureImmunityView {
+  channelId: string;
+  niche: string;
+  failureTags: string[];
+  failureSummary: string;
+  baseGenome: Record<string, unknown>;
+  mutatedGenome: Record<string, unknown>;
+}
+
 export const FleetDashboard: React.FC = () => {
   const [channels, setChannels] = useState<ChannelStatus[]>([]);
   const { logs, isConnected } = useTelemetry(50);
   const [viralHits, setViralHits] = useState<Set<string>>(new Set());
+  const [retentionSnapshots, setRetentionSnapshots] = useState<RetentionSnapshot[]>([]);
+  const [rankedGenes, setRankedGenes] = useState<RankedGene[]>([]);
+  const [prunedGenes, setPrunedGenes] = useState<PrunedGene[]>([]);
+  const [failureImmunity, setFailureImmunity] = useState<FailureImmunityView | null>(null);
 
   // New Node State
   const [newUrl, setNewUrl] = useState('');
@@ -44,6 +100,42 @@ export const FleetDashboard: React.FC = () => {
     }
   };
 
+  const fetchRetention = async (channelId: string) => {
+    try {
+      const res = await ApiService.get<{ data: RetentionSnapshot[] }>(`/api/fleet/retention/${channelId}`);
+      setRetentionSnapshots(res.data);
+    } catch (e) {
+      console.error('Failed to fetch retention telemetry', e);
+    }
+  };
+
+  const fetchGenomeRanking = async (channelId: string) => {
+    try {
+      const res = await ApiService.get<{ data: RankedGene[] }>(`/api/fleet/genome-ranking/${channelId}`);
+      setRankedGenes(res.data);
+    } catch (e) {
+      console.error('Failed to fetch genome ranking', e);
+    }
+  };
+
+  const fetchPrunedGenes = async () => {
+    try {
+      const res = await ApiService.get<{ data: PrunedGene[] }>('/api/fleet/pruned-genomes');
+      setPrunedGenes(res.data);
+    } catch (e) {
+      console.error('Failed to fetch pruned genomes', e);
+    }
+  };
+
+  const fetchFailureImmunity = async (channelId: string) => {
+    try {
+      const res = await ApiService.get<{ data: FailureImmunityView }>(`/api/fleet/failure-immunity/${channelId}`);
+      setFailureImmunity(res.data);
+    } catch (e) {
+      console.error('Failed to fetch failure immunity', e);
+    }
+  };
+
   useEffect(() => {
     // Fetch initial fleet status
     fetchStatus();
@@ -53,6 +145,30 @@ export const FleetDashboard: React.FC = () => {
       clearInterval(interval);
     };
   }, []);
+
+  // Find the primary node (KAREN_AI) for the lifecycle tracker
+  const primaryNode = channels.find(c => c.id === 'KAREN_AI') || channels[0];
+  const currentState = primaryNode?.lifecycleState || 'SLEEP';
+  const latestRetention = retentionSnapshots[0];
+
+  useEffect(() => {
+    const channelId = primaryNode?.id || 'KAREN_AI';
+    fetchRetention(channelId);
+    fetchGenomeRanking(channelId);
+    fetchPrunedGenes();
+    fetchFailureImmunity(channelId);
+    const interval = setInterval(() => fetchRetention(channelId), 10000);
+    const geneInterval = setInterval(() => fetchGenomeRanking(channelId), 15000);
+    const prunedInterval = setInterval(() => fetchPrunedGenes(), 20000);
+    const immunityInterval = setInterval(() => fetchFailureImmunity(channelId), 15000);
+
+    return () => {
+      clearInterval(interval);
+      clearInterval(geneInterval);
+      clearInterval(prunedInterval);
+      clearInterval(immunityInterval);
+    };
+  }, [primaryNode?.id]);
 
   // Update viral hits and channel list based on new logs
   useEffect(() => {
@@ -92,16 +208,21 @@ export const FleetDashboard: React.FC = () => {
       });
       setNewUrl('');
       // The websocket will trigger a refresh when the log arrives
-    } catch (e) {
+    } catch (e: any) {
+      const errorMessage = e?.message || 'Failed to add node';
+      // 显示错误反馈
+      const errorEl = document.createElement('div');
+      errorEl.setAttribute('data-testid', 'fleet-add-channel-error');
+      errorEl.className = 'mt-2 text-red-400 text-xs border border-red-400/40 bg-red-950/20 px-3 py-2';
+      errorEl.textContent = errorMessage;
+      const btn = document.querySelector('[data-testid="fleet-add-channel-btn"]');
+      btn?.parentElement?.appendChild(errorEl);
+      setTimeout(() => errorEl.remove(), 5000);
       console.error("Failed to add node", e);
     } finally {
       setIsAdding(false);
     }
   };
-
-  // Find the primary node (KAREN_AI) for the lifecycle tracker
-  const primaryNode = channels.find(c => c.id === 'KAREN_AI') || channels[0];
-  const currentState = primaryNode?.lifecycleState || 'SLEEP';
 
   const renderLifeCycleStep = (state: string, icon: React.ReactNode, label: string, desc: string) => {
     const isActive = currentState === state;
@@ -119,7 +240,7 @@ export const FleetDashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#00ff00] font-mono p-4 pt-20 md:p-8 md:pt-20 overflow-hidden relative">
+    <div data-testid="view-fleet" className="min-h-screen bg-[#050505] text-[#00ff00] font-mono p-4 pt-20 md:p-8 md:pt-20 overflow-hidden relative">
       <style>{`
         .cyber-grid {
           background-size: 40px 40px;
@@ -175,7 +296,7 @@ export const FleetDashboard: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Matrix Grid / Lineage Tree */}
           <div className="lg:col-span-2 flex flex-col gap-6">
-            <div className="border border-[#00ff00]/30 bg-[#001100]/80 p-4 backdrop-blur-sm">
+            <div data-testid="fleet-lineage-tree" className="border border-[#00ff00]/30 bg-[#001100]/80 p-4 backdrop-blur-sm">
               <div className="flex items-center gap-2 mb-4 border-b border-[#00ff00]/20 pb-2">
                 <Network className="w-4 h-4 text-[#00aa00]" />
                 <h2 className="text-sm font-bold text-[#00aa00] uppercase tracking-[0.2em]">Evolutionary Lineage Map</h2>
@@ -194,6 +315,7 @@ export const FleetDashboard: React.FC = () => {
                 <div className="flex-1 w-full">
                   <label className="block text-[10px] text-[#00aa00] tracking-widest mb-1">CHANNEL URL</label>
                   <input
+                    data-testid="fleet-url-input"
                     type="text"
                     value={newUrl}
                     onChange={(e) => setNewUrl(e.target.value)}
@@ -204,6 +326,7 @@ export const FleetDashboard: React.FC = () => {
                 <div className="flex-1 w-full">
                   <label className="block text-[10px] text-[#00aa00] tracking-widest mb-1">NICHE</label>
                   <select
+                    data-testid="fleet-niche-select"
                     value={newNiche}
                     onChange={(e) => setNewNiche(e.target.value)}
                     className="w-full bg-black border border-[#00ff00]/30 p-2 text-sm text-[#00ff00] focus:outline-none focus:border-[#00ff00] appearance-none"
@@ -215,6 +338,7 @@ export const FleetDashboard: React.FC = () => {
                   </select>
                 </div>
                 <button
+                  data-testid="fleet-add-channel-btn"
                   onClick={handleAddNode}
                   disabled={isAdding || !newUrl}
                   className={`w-full md:w-auto px-6 py-2 border font-bold uppercase tracking-widest transition-colors flex items-center justify-center gap-2
@@ -234,7 +358,7 @@ export const FleetDashboard: React.FC = () => {
           <div className="lg:col-span-1 flex flex-col gap-6">
 
             {/* Life Cycle Tracker */}
-            <div className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col">
+            <div data-testid="fleet-lifecycle-tracker" className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col">
               <div className="p-3 border-b border-[#00ff00]/30 flex items-center gap-2 bg-[#001a00]">
                 <Activity className="w-4 h-4" />
                 <span className="text-xs font-bold tracking-widest uppercase">Life Cycle Tracker ({primaryNode?.id || 'NO_NODE'})</span>
@@ -249,14 +373,14 @@ export const FleetDashboard: React.FC = () => {
             </div>
 
             {/* Live Telemetry Stream */}
-            <div className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col flex-1 min-h-[400px]">
+            <div data-testid="fleet-telemetry-stream" className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col flex-1 min-h-[400px]">
               <div className="p-3 border-b border-[#00ff00]/30 flex items-center gap-2 bg-[#001a00]">
                 <Activity className="w-4 h-4" />
                 <span className="text-xs font-bold tracking-widest uppercase">Live Telemetry Stream</span>
-                <div className="ml-auto flex items-center gap-2">
-                  <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-[#00ff00] animate-pulse shadow-[0_0_5px_#00ff00]' : 'bg-red-500'}`}></div>
-                  <span className={`text-[10px] ${isConnected ? 'text-[#00ff00]' : 'text-red-500'}`}>{isConnected ? 'LINK ACTIVE' : 'DISCONNECTED'}</span>
-                </div>
+<div className="ml-auto flex items-center gap-2">
+<div data-testid="fleet-telemetry-connection" className={`w-2 h-2 rounded-full ${isConnected ? 'bg-[#00ff00] animate-pulse shadow-[0_0_5px_#00ff00]' : 'bg-red-500'}`}></div>
+<span data-testid="fleet-telemetry-status" className={`text-[10px] ${isConnected ? 'text-[#00ff00]' : 'text-red-500'}`}>{isConnected ? 'LINK ACTIVE' : 'DISCONNECTED'}</span>
+</div>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-3 text-[10px] md:text-xs">
                 {logs.length === 0 ? (
@@ -283,6 +407,165 @@ export const FleetDashboard: React.FC = () => {
 
                     return <div key={log.id} className={`${color} break-words font-mono`}>{logText}</div>;
                   })
+                )}
+              </div>
+            </div>
+
+            <div data-testid="fleet-retention-panel" className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col">
+              <div className="p-3 border-b border-[#00ff00]/30 flex items-center gap-2 bg-[#001a00]">
+                <Eye className="w-4 h-4" />
+                <span className="text-xs font-bold tracking-widest uppercase">Retention Telemetry</span>
+              </div>
+              <div className="p-4 space-y-3 text-xs">
+                {!latestRetention ? (
+                  <div className="opacity-50 italic">Waiting for retention snapshots...</div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="border border-[#00ff00]/20 bg-black/40 p-2">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest">RETENTION</div>
+                        <div className="text-lg font-bold">{Math.round(latestRetention.retentionRate * 100)}%</div>
+                      </div>
+                      <div className="border border-[#00ff00]/20 bg-black/40 p-2">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest">AVD</div>
+                        <div className="text-lg font-bold">{Math.round(latestRetention.avdPercent)}%</div>
+                      </div>
+                      <div className="border border-[#00ff00]/20 bg-black/40 p-2">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest">FIRST 3S</div>
+                        <div className="text-lg font-bold">{Math.round(latestRetention.first3sHold * 100)}%</div>
+                      </div>
+                      <div className="border border-[#00ff00]/20 bg-black/40 p-2">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest">COMPLETE</div>
+                        <div className="text-lg font-bold">{Math.round(latestRetention.completionRate * 100)}%</div>
+                      </div>
+                    </div>
+
+                    <div className="border border-[#00ff00]/20 bg-black/40 p-3">
+                      <div className="text-[10px] text-[#00aa00] tracking-widest mb-2">LATEST GENOME SIGNAL</div>
+                      <div className="text-[11px] break-words opacity-80">
+                        {latestRetention.genomeSignature.slice(0, 220)}
+                        {latestRetention.genomeSignature.length > 220 ? '...' : ''}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {retentionSnapshots.map((snapshot) => (
+                        <div key={snapshot.id} className="border border-[#00ff00]/20 bg-black/30 p-2">
+                          <div className="flex justify-between gap-2 text-[10px] text-[#00aa00]">
+                            <span>{new Date(snapshot.createdAt).toLocaleTimeString()}</span>
+                            <span>Trend {snapshot.trendAlignment.toFixed(2)}</span>
+                          </div>
+                          <div className="mt-1">
+                            Retention {Math.round(snapshot.retentionRate * 100)}% | AVD {Math.round(snapshot.avdPercent)}% | Velocity {snapshot.engagementVelocity.toFixed(2)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div data-testid="fleet-genome-ranking" className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col">
+              <div className="p-3 border-b border-[#00ff00]/30 flex items-center gap-2 bg-[#001a00]">
+                <Brain className="w-4 h-4" />
+                <span className="text-xs font-bold tracking-widest uppercase">Genome Ranking</span>
+              </div>
+              <div className="p-4 space-y-2 text-xs max-h-72 overflow-y-auto">
+                {rankedGenes.length === 0 ? (
+                  <div className="opacity-50 italic">Waiting for selector rankings...</div>
+                ) : (
+                  rankedGenes.map((gene, index) => (
+                    <div key={gene.id} className="border border-[#00ff00]/20 bg-black/30 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest">RANK #{index + 1}</div>
+                        <div className="text-[10px] text-[#00aa00]">SRC {gene.sourceChannel}</div>
+                      </div>
+                      <div className="mt-1 font-bold">
+                        Score {gene.selectionScore.toFixed(2)} | Retention {gene.retentionScore.toFixed(2)} | {gene.fitnessStatus?.toUpperCase() || 'ACTIVE'}
+                      </div>
+                      <div className="text-[11px] opacity-80 mt-1">APV {gene.apv.toFixed(2)} | Keywords {gene.keywords.slice(0, 4).join(', ')}</div>
+                      <div className="text-[11px] opacity-70 mt-2 break-words">
+                        {gene.promptStructure.slice(0, 140)}
+                        {gene.promptStructure.length > 140 ? '...' : ''}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div data-testid="fleet-pruned-genomes" className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col">
+              <div className="p-3 border-b border-[#00ff00]/30 flex items-center gap-2 bg-[#001a00]">
+                <Zap className="w-4 h-4" />
+                <span className="text-xs font-bold tracking-widest uppercase">Pruned Genomes</span>
+              </div>
+              <div className="p-4 space-y-2 text-xs max-h-72 overflow-y-auto">
+                {prunedGenes.length === 0 ? (
+                  <div className="opacity-50 italic">No pruned genomes recorded yet.</div>
+                ) : (
+                  prunedGenes.map((gene) => (
+                    <div key={gene.geneId} className="border border-red-500/20 bg-black/30 p-3">
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-red-400">
+                        <span>{gene.geneId}</span>
+                        <span>{new Date(gene.updatedAt).toLocaleTimeString()}</span>
+                      </div>
+                      <div className="mt-1 font-bold text-red-300">
+                        Retention {gene.lastRetentionRate.toFixed(2)} | Score {gene.selectionScore.toFixed(2)} | APV {gene.lastApv.toFixed(2)}
+                      </div>
+                      <div className="text-[11px] opacity-80 mt-1">
+                        Trend {gene.lastTrendAlignment.toFixed(2)} | RetentionScore {gene.retentionScore.toFixed(2)}
+                      </div>
+                      <div className="text-[11px] text-red-300/80 mt-1">
+                        {(() => {
+                          try {
+                            const reasons = JSON.parse(gene.failureReasons || '[]') as string[];
+                            return reasons.length > 0 ? `Failure tags: ${reasons.join(', ')}` : 'Failure tags: none';
+                          } catch {
+                            return `Failure tags: ${gene.failureReasons || 'none'}`;
+                          }
+                        })()}
+                      </div>
+                      <div className="text-[11px] opacity-70 mt-2 break-words">
+                        {gene.promptStructure?.slice(0, 140)}
+                        {gene.promptStructure && gene.promptStructure.length > 140 ? '...' : ''}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div data-testid="fleet-failure-immunity" className="border border-[#00ff00]/30 bg-[#000a00]/90 backdrop-blur-md flex flex-col">
+              <div className="p-3 border-b border-[#00ff00]/30 flex items-center gap-2 bg-[#001a00]">
+                <Activity className="w-4 h-4" />
+                <span className="text-xs font-bold tracking-widest uppercase">Failure Mutation</span>
+              </div>
+              <div className="p-4 space-y-3 text-xs">
+                {!failureImmunity ? (
+                  <div className="opacity-50 italic">Waiting for failure immunity state...</div>
+                ) : (
+                  <>
+                    <div className="border border-[#00ff00]/20 bg-black/40 p-3">
+                      <div className="text-[10px] text-[#00aa00] tracking-widest mb-1">ACTIVE TAGS</div>
+                      <div>{failureImmunity.failureTags.length > 0 ? failureImmunity.failureTags.join(', ') : 'none'}</div>
+                      <div className="text-[11px] opacity-70 mt-2">{failureImmunity.failureSummary}</div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3">
+                      <div className="border border-[#00ff00]/20 bg-black/40 p-3">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest mb-2">BASE GENOME</div>
+                        <div className="text-[11px] opacity-80 break-words">
+                          {JSON.stringify(failureImmunity.baseGenome)}
+                        </div>
+                      </div>
+                      <div className="border border-[#00ff00]/20 bg-black/40 p-3">
+                        <div className="text-[10px] text-[#00aa00] tracking-widest mb-2">MUTATED GENOME</div>
+                        <div className="text-[11px] opacity-80 break-words">
+                          {JSON.stringify(failureImmunity.mutatedGenome)}
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

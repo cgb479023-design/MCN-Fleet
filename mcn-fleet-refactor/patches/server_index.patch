@@ -1,0 +1,30 @@
+--- a/server/index.ts
++++ b/server/index.ts
+@@
+-import { AutonomousOrchestrator } from './services/autonomousOrchestrator';
+ import { RalphLoopOrchestrator } from './services/RalphLoopOrchestrator';
+ import { DatabaseService } from './services/databaseService';
++import { registerPublishPlanRoutes } from './services/registerPublishPlanRoutes';
++import { YouTubeSyncWorker } from './services/YouTubeSyncWorker';
+@@
+-  const orchestrator = new AutonomousOrchestrator();
+-  orchestrator.start();
+-  trace("Orchestrator Pulse Detected.");
+-
+   // Start the Ralph Loop Orchestrator (Video Publishing Lifecycle)
+   const ralphLoop = new RalphLoopOrchestrator();
+   ralphLoop.start();
+   trace("Ralph Loop Orchestrator Pulse Detected.");
++
++  const youtubeSyncWorker = new YouTubeSyncWorker();
++  youtubeSyncWorker.start();
++  trace("YouTube Sync Worker Pulse Detected.");
+@@
+-  app.post('/api/ypp/generate', async (req, res) => {
+-    // existing inline route
+-  });
+-
+-  app.get('/api/ypp/plan', async (req, res) => {
+-    // existing inline route
+-  });
++  registerPublishPlanRoutes(app, dopamineService);

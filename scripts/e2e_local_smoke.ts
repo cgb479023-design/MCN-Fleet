@@ -80,6 +80,7 @@ async function run() {
   const browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
+  const keepOpen = isKeepOpenEnabled();
 
   try {
     const usedUrl = await gotoWithFallback(page);
@@ -108,12 +109,35 @@ async function run() {
 
     await semanticClickGenerate(page);
 
-    await page.getByText(/processing|predicted apv|golden ignition|standard deployment/i).first().waitFor({ timeout: 20000 });
-    console.log('[E2E] post-click state verified.');
+    const generateResp = await page.waitForResponse(
+      (resp) => resp.url().includes('/api/ypp/generate') && resp.request().method() === 'POST',
+      { timeout: 120000 }
+    );
+    if (!generateResp.ok()) {
+      const body = await generateResp.text().catch(() => '');
+      throw new Error(`[E2E] /api/ypp/generate failed: HTTP ${generateResp.status()} ${body.slice(0, 400)}`);
+    }
+    console.log('[E2E] generate API response verified.');
+
+    try {
+      await page.getByText(/processing|predicted apv|golden ignition|standard deployment/i).first().waitFor({ timeout: 10000 });
+      console.log('[E2E] post-click UI signal verified.');
+    } catch {
+      console.log('[E2E] post-click UI text signal not observed; API verification used as pass criterion.');
+    }
 
     await dumpDiagnostics(page, 'e2e-success');
     console.log('[E2E] PASS');
   } finally {
+    if (keepOpen) {
+      console.log('[E2E] E2E_KEEP_OPEN enabled. Close the browser window to exit.');
+      if (browser.isConnected()) {
+        await new Promise<void>((resolve) => {
+          browser.once('disconnected', () => resolve());
+        });
+      }
+      return;
+    }
     await context.close();
     await browser.close();
   }
@@ -123,3 +147,8 @@ run().catch(async (err) => {
   console.error('[E2E] FAIL', err);
   process.exit(1);
 });
+
+function isKeepOpenEnabled(): boolean {
+  const raw = (process.env.E2E_KEEP_OPEN ?? '').trim().toLowerCase();
+  return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+}

@@ -12,7 +12,7 @@ export class TrendScraperService {
         const context = await browser.newContext({ locale: 'en-US' });
         const page = await context.newPage();
 
-        let viralTitles: string[] = [];
+        const viralTitles: string[] = [];
 
         try {
             for (const tag of tags) {

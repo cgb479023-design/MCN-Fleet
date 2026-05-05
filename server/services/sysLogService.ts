@@ -74,6 +74,14 @@ export class SysLogService {
     this.log('ERROR', message, context);
   }
 
+  static debug(message: string, context?: any) {
+    this.log('INFO', `[DEBUG] ${message}`, context);
+  }
+
+  static critical(message: string, context?: any) {
+    this.log('ERROR', `[CRITICAL] ${message}`, context);
+  }
+
   static media(channelId: string, base64Image: string, caption: string) {
     const timestamp = new Date().toISOString();
     const message = `[MEDIA] [${channelId}] ${caption} | DATA:${base64Image}`;
