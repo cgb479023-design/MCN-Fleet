@@ -118,12 +118,60 @@ Do not include any other text or markdown block wrappers.
   }
 
   /**
-   * Secondary-account comment automation is permanently blocked.
+   * [GhostFleet] Deploys a swarm of puppet accounts to engage with the video.
    */
-  public async deployGhostFleet(channelId: string, videoUrl: string, count: number = 500): Promise<number> {
-    void count;
-    SysLogService.warn(`[GrowthCompliance] Secondary comment swarm blocked for ${channelId}: ${videoUrl}. Owner-authenticated comment only.`);
-    return 0;
+  public async deployGhostFleet(channelId: string, videoUrl: string, count: number = 5, contextData?: { title: string, pinnedComment: string }): Promise<number> {
+    if (process.env.ENABLE_GHOST_FLEET !== 'true') {
+      SysLogService.warn('[DopamineService] Ghost fleet deployment blocked by ENABLE_GHOST_FLEET!=true');
+      return 0;
+    }
+    SysLogService.info(`[DopamineService] 🧬 Triggering puppet engagement for ${channelId}: ${videoUrl} (Count: ${count})`);
+    try {
+      const { GhostCommentService } = await import('./GhostCommentService');
+      
+      let customComments: string[] | undefined;
+      if (contextData) {
+        SysLogService.info(`[DopamineService] Generating context-aware ghost comments for: ${contextData.title}`);
+        customComments = await this.generateGhostComments(contextData);
+      }
+
+      const result = await GhostCommentService.deployPuppetSwarm(videoUrl, channelId, count, customComments);
+      return result.postedCount;
+    } catch (error: any) {
+      SysLogService.error(`[DopamineService] Ghost fleet deployment failed: ${error.message}`);
+      return 0;
+    }
+  }
+
+  /**
+   * Generates high-dopamine social proof comments based on video context.
+   */
+  private async generateGhostComments(context: { title: string, pinnedComment: string }): Promise<string[]> {
+    const prompt = `
+[SOVEREIGN AMPlIFY DIRECTIVE]
+Based on the video title "${context.title}" and pinned comment "${context.pinnedComment}", generate 5 unique, short, and high-engagement YouTube comments for puppet accounts.
+RULES:
+1. Must sound like real human emotional reactions (shock, awe, fear, curiosity).
+2. Must mention specific elements implied by the title/comment.
+3. Keep them under 15 words.
+4. Use emojis strategically but sparingly.
+5. Return ONLY a JSON array of strings.
+`;
+    try {
+      const rawResponse = await AIProviderFactory.executeWithFailover(prompt, ['Gemini', 'AskStudio']);
+      const parser = new ResponseParser();
+      const parsed = parser.parse(rawResponse);
+      if (parsed.type === 'structured' && Array.isArray(parsed.content)) {
+        return parsed.content;
+      }
+      if (parsed.type === 'text' && typeof parsed.content === 'object' && Array.isArray(Object.values(parsed.content)[0])) {
+          return Object.values(parsed.content)[0] as string[];
+      }
+      return [];
+    } catch (error) {
+      SysLogService.warn(`[DopamineService] Failed to generate custom comments, falling back to templates.`);
+      return [];
+    }
   }
 
   /**

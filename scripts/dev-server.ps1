@@ -172,14 +172,23 @@ function Start-DevServer {
   }
 
   if (Test-Path $pidFile) {
-    Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
+    try { Remove-Item $pidFile -Force -ErrorAction Stop } catch {}
   }
 
   $devCommand = Resolve-DevCommand
   Write-Host ("starting dev server with: " + $devCommand.Description)
 
-  $proc = Start-Process -FilePath $devCommand.FilePath `
-    -ArgumentList $devCommand.Arguments `
+  $envCmd = ""
+  $envKeys = @("HEADLESS", "YOUTUBE_UPLOAD_HEADLESS", "E2E_REAL_MODE", "E2E_REAL_MODE_DEGRADED", "AI_PROVIDER_SEQUENCE", "DISABLE_AUTONOMOUS_LOOP", "DEFAULT_VIDEO_PLATFORM", "E2E_ALLOW_SYNTHETIC_VIDEO", "E2E_ALLOW_GHOST_UPLOAD", "E2E_SKIP_PHYSICAL_UPLOAD", "E2E_SKIP_YT_VERIFY", "E2E_FORCE_PLAN_FALLBACK", "E2E_ALLOW_DB_STATUS_FALLBACK", "E2E_GEMINIGEN_INTERCEPT_TIMEOUT_MS", "E2E_GEMINIGEN_COMPLETION_TIMEOUT_MS", "E2E_GEMINIGEN_FETCH_TIMEOUT_MS", "E2E_SEEDANCE_INTERCEPT_TIMEOUT_MS", "E2E_SEEDANCE_COMPLETION_TIMEOUT_MS", "E2E_OVERRIDE_PLAN_FILE", "ASKSTUDIO_RUNTIME_PROFILE", "ASKSTUDIO_SOURCE_PROFILE", "PLAYWRIGHT_DISABLE_PROXY", "DISABLE_AUTONOMOUS_ORCHESTRATOR", "DISABLE_ASKSTUDIO_HARVESTER", "DISABLE_UNIVERSE_SCHEDULER", "E2E_ONLY_MANIFEST_PREFIX", "E2E_ALLOW_SEEDED_REAL_PLAN", "E2E_USE_SEEDED_REAL_PLAN")
+  foreach ($key in $envKeys) {
+    if (Test-Path "env:$key") {
+      $val = Get-Item "env:$key" | Select-Object -ExpandProperty Value
+      $envCmd += "`$env:$key='$val'; "
+    }
+  }
+
+  $proc = Start-Process -FilePath "powershell" `
+    -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "`"$envCmd`$env:PORT=$port; `$env:NODE_OPTIONS='--max-old-space-size=1536'; npm run dev`"" `
     -WorkingDirectory $root `
     -WindowStyle Hidden `
     -RedirectStandardOutput $outLog `
@@ -248,7 +257,7 @@ function Stop-DevServer {
     }
   }
 
-  Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
+  try { Remove-Item $pidFile -Force -ErrorAction Stop } catch {}
 }
 
 function Show-Status {

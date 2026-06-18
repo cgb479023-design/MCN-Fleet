@@ -1,4 +1,4 @@
-﻿import { WebGhostEngine } from './WebGhostEngine';
+import { WebGhostEngine } from './WebGhostEngine';
 import { SysLogService } from './sysLogService';
 import { SemanticDomIntrospector, type SemanticDomStrategy } from '../matrix/SemanticDomIntrospector';
 
@@ -11,7 +11,7 @@ export class AskStudioAgent extends WebGhostEngine {
     super(
       'AskStudio',
       process.env.ASKSTUDIO_RUNTIME_PROFILE || 'askstudio-runtime',
-      process.env.ASKSTUDIO_SOURCE_PROFILE || 'askstudio'
+      process.env.ASKSTUDIO_SOURCE_PROFILE || 'profile_KAREN_AI'
     );
   }
 
@@ -33,6 +33,7 @@ export class AskStudioAgent extends WebGhostEngine {
         SysLogService.info('[AskStudio] Navigating to YouTube Studio...');
         await this.page.goto('https://studio.youtube.com/', { waitUntil: 'domcontentloaded' });
       }
+      await this.handleStudioInterstitials();
     } catch (error: any) {
       SysLogService.error('[AskStudio] Navigation failed', { error: error.message });
       throw error;
@@ -46,34 +47,66 @@ export class AskStudioAgent extends WebGhostEngine {
       throw new Error('AskStudio login wall detected in strict real mode.');
     }
 
-    const semantic = this.getSemantic();
-    const baselineDialogText = await this.readAskStudioDialogText();
-    await this.ensureAskAiSurface(semantic);
-    try {
-      await this.injectPromptViaUI(prompt, semantic);
-    } catch (error: any) {
-      if (this.shouldAllowFallback()) {
-        SysLogService.warn('[AskStudio] Prompt injection failed; returning controlled fallback plan.', { error: error.message });
-        return this.buildFallbackPlan(prompt);
+    const MAX_RETRIES = 3;
+    let attempt = 0;
+
+    while (attempt < MAX_RETRIES) {
+      try {
+        const semantic = this.getSemantic();
+        
+        // Check for visible pre-execution rate limits/errors in dialog
+        const dialogText = await this.readAskStudioDialogText();
+        if (/temporarily paused|rate limit|try again later|couldn't create/i.test(dialogText)) {
+          SysLogService.warn(`[AskStudio] Pre-execution rate limit/error detected in dialog: "${dialogText}".`);
+          throw new Error('RATE_LIMIT_DETECTED');
+        }
+
+        const baselineDialogText = await this.readAskStudioDialogText();
+        await this.ensureAskAiSurface(semantic);
+        await this.injectPromptViaUI(prompt, semantic);
+
+        const rawResponse = await this.waitForAskStudioResponse(prompt, baselineDialogText, semantic);
+
+        if (!rawResponse) {
+          throw new Error('Response container found but content was empty.');
+        }
+
+        return rawResponse;
+      } catch (error: any) {
+        attempt++;
+        const isRetriable = error.message === 'RATE_LIMIT_DETECTED' || 
+          /rate limit|rate-limited|temporarily paused|try again later|transient service error/i.test(error.message);
+
+        if (isRetriable && attempt < MAX_RETRIES) {
+          const delaySec = 30 * Math.pow(2, attempt - 1);
+          SysLogService.warn(`[AskStudio] Ask Studio rate-limited or transient error encountered (attempt ${attempt}/${MAX_RETRIES}). Waiting ${delaySec}s before retrying...`);
+          
+          // Try to close dialog first to reset dialog state
+          await this.page.evaluate(() => {
+            const closeBtn = Array.from(document.querySelectorAll('button, ytcp-icon-button, [role="button"]'))
+              .find(b => {
+                const label = (b.getAttribute('aria-label') || b.textContent || '').toLowerCase();
+                return label.includes('close') || label.includes('dismiss');
+              });
+            if (closeBtn) (closeBtn as HTMLElement).click();
+          }).catch(() => {});
+          
+          await this.page.waitForTimeout(2000);
+          await this.page.waitForTimeout(delaySec * 1000);
+          continue; // retry
+        }
+
+        if (attempt >= MAX_RETRIES) {
+          if (this.shouldAllowFallback()) {
+            SysLogService.warn('[AskStudio] Failed to retrieve response from Ask AI after retries, returning structured fallback to unblock', { error: error.message });
+            return this.buildFallbackPlan(prompt);
+          }
+          throw error;
+        }
       }
-      throw error;
     }
 
-    try {
-      const rawResponse = await this.waitForAskStudioResponse(prompt, baselineDialogText, semantic);
-
-      if (!rawResponse) {
-        throw new Error('Response container found but content was empty.');
-      }
-
-      return rawResponse;
-    } catch (error: any) {
-      if (this.shouldAllowFallback()) {
-        SysLogService.warn('[AskStudio] Failed to retrieve response from Ask AI, returning structured fallback to unblock', { error: error.message });
-        return this.buildFallbackPlan(prompt);
-      }
-      throw error;
-    }
+    throw new Error('AskStudio interaction failed without explicit return.');
   }
 
   /**
@@ -317,6 +350,46 @@ export class AskStudioAgent extends WebGhostEngine {
       }
 
       const currentDialogText = await this.readAskStudioDialogText();
+      
+      // Cancellation detection & auto-recovery
+      const isCancelled = /canceled this response|cancelled this response|you canceled|you cancelled/i.test(currentDialogText);
+      if (isCancelled) {
+        SysLogService.warn('[AskStudio] Response was cancelled; simulating click on Send button...');
+        await this.page.evaluate(() => {
+          const sendBtn = Array.from(document.querySelectorAll('button, ytcp-icon-button, [role="button"]'))
+            .find(b => {
+              const label = (b.id || b.getAttribute('aria-label') || b.textContent || '').toLowerCase();
+              return /send|submit/i.test(label) && !b.hasAttribute('disabled');
+            });
+          if (sendBtn) (sendBtn as HTMLElement).click();
+        }).catch(() => {});
+        await this.page.waitForTimeout(3000);
+        continue;
+      }
+
+      // Rate limit or pause detection during generation
+      const isRateLimited = /temporarily paused|rate limit|try again later|couldn't create/i.test(currentDialogText);
+      if (isRateLimited) {
+        throw new Error('AskStudio was rate-limited or paused during generation.');
+      }
+
+      // Direct JSON extraction failsafe (mirrors target project's failsafe)
+      if (attempt > 8) {
+        const keyIndex = currentDialogText.lastIndexOf('"algorithmStage"');
+        if (keyIndex !== -1) {
+          const firstBrace = currentDialogText.lastIndexOf('{', keyIndex);
+          const endBrace = currentDialogText.indexOf('}', keyIndex);
+          const lastBraceToUse = endBrace !== -1 ? endBrace : currentDialogText.lastIndexOf('}');
+          if (firstBrace !== -1 && lastBraceToUse !== -1 && lastBraceToUse > firstBrace) {
+            const possibleJson = currentDialogText.substring(firstBrace, lastBraceToUse + 1);
+            if (possibleJson.length > 200 && !possibleJson.includes('YYYY')) {
+              SysLogService.info('[AskStudio] Response resolved via direct JSON detection failsafe.');
+              return possibleJson;
+            }
+          }
+        }
+      }
+
       const extracted = this.extractResponseFromDialog(currentDialogText, baselineDialogText, prompt);
       if (extracted) {
         return extracted;
@@ -556,13 +629,33 @@ export class AskStudioAgent extends WebGhostEngine {
   private async isLoginWall(): Promise<boolean> {
     if (!this.page) return false;
     const currentUrl = this.page.url();
-    if (/accounts\\.google\\.com|signin|ServiceLogin/i.test(currentUrl)) return true;
+    if (/accounts\.google\.com|signin|ServiceLogin/i.test(currentUrl)) return true;
 
     try {
       const bodyText = await this.page.evaluate(() => document.body?.innerText?.slice(0, 3000) || '');
       return /continue to youtube|email or phone|登录|邮箱|password|忘记/i.test(bodyText);
     } catch {
       return false;
+    }
+  }
+
+  private async handleStudioInterstitials(): Promise<void> {
+    if (!this.page) return;
+    const skipLink = this.page.locator('text=/SKIP TO YOUTUBE STUDIO/i').first();
+    if (await skipLink.isVisible().catch(() => false)) {
+      SysLogService.info('[AskStudio] Bypassing "Improve your experience" interstitial...');
+      await skipLink.click({ timeout: 5000 }).catch(() => {});
+      await this.page.waitForTimeout(2000);
+    }
+
+    const nextButton = this.page.locator('button:has-text("Next"), button:has-text("CONTINUE")').first();
+    if (await nextButton.isVisible().catch(() => false)) {
+      const text = await nextButton.innerText().catch(() => '');
+      if (/next|continue/i.test(text)) {
+        SysLogService.info(`[AskStudio] Bypassing Studio welcome/interstitial: ${text}`);
+        await nextButton.click({ timeout: 5000 }).catch(() => {});
+        await this.page.waitForTimeout(1500);
+      }
     }
   }
 

@@ -11,7 +11,10 @@ export interface DailyScheduleSlot {
 }
 
 const DEFAULT_TIMEZONE = 'America/New_York';
-const STANDARD_EST_SLOTS = ['07:30', '11:30', '14:30', '17:30', '20:30', '22:30'];
+const STANDARD_EST_SLOTS = [
+  '01:30', '03:30', '05:30', '07:30', '09:30', '11:30',
+  '13:30', '15:30', '17:30', '19:30', '21:30', '23:30'
+];
 
 export class DailyPublishScheduler {
   public static fromLocal(date: string, time: string, timezone: string = process.env.YOUTUBE_AUDIENCE_TIMEZONE || DEFAULT_TIMEZONE): DailyScheduleSlot | null {
@@ -27,11 +30,17 @@ export class DailyPublishScheduler {
 
   public static nextSlot(db: any, channelId: string, signal: DailyScheduleSignal = {}): DailyScheduleSlot {
     const timezone = process.env.YOUTUBE_AUDIENCE_TIMEZONE || DEFAULT_TIMEZONE;
+    
+    // Auto-detect burst mode from environment if not explicitly signaled
+    const isBurstEnv = ['1', 'true', 'yes'].includes(String(process.env.YOUTUBE_BURST_MODE || '').toLowerCase());
+    const effectiveBurst = signal.burstMode ?? isBurstEnv;
+
     const occupied = this.futureOccupiedTimes(db, channelId);
     const minStart = new Date(Date.now() + 15 * 60_000);
 
-    if (signal.burstMode) {
-      return this.nextBurstSlot(timezone, minStart, occupied, signal.recommendedCadenceMinutes || 120);
+    if (effectiveBurst) {
+      const burstCadence = Number(process.env.YOUTUBE_BURST_CADENCE_MINUTES) || signal.recommendedCadenceMinutes || 120;
+      return this.nextBurstSlot(timezone, minStart, occupied, burstCadence);
     }
 
     const count = this.standardDailyCount();
@@ -61,9 +70,9 @@ export class DailyPublishScheduler {
   }
 
   private static standardDailyCount(): number {
-    const value = Number(process.env.YOUTUBE_STANDARD_DAILY_SHORTS || 6);
+    const value = Number(process.env.YOUTUBE_STANDARD_DAILY_SHORTS || 12);
     if (!Number.isFinite(value)) return 6;
-    return Math.min(6, Math.max(3, Math.round(value)));
+    return Math.min(12, Math.max(3, Math.round(value)));
   }
 
   private static futureOccupiedTimes(db: any, channelId: string): number[] {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import { RalphLoopOrchestrator } from '../../server/services/RalphLoopOrchestrator';
+import { startGenerationLeaseHeartbeat } from '../../server/services/VideoGenerationService';
 
 function setupDb() {
   const db = new Database(':memory:');
@@ -106,5 +107,21 @@ describe('RalphLoop lease claiming', () => {
     expect(orchestrator.claimLearningLease(db, 'L2', now)).toBe(false);
     db.close();
   });
-});
 
+  it('extends generation lease while job is running', () => {
+    const db = setupDb();
+    const now = Date.now();
+    db.prepare('INSERT INTO manifests (id, status, processingStatus, workflowOwner, leaseUntil, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('H1', 'GENERATING', 'GENERATION_RUNNING', 'RALPH', now + 30_000, now);
+
+    process.env.GENERATION_LEASE_MS = '60000';
+    process.env.GENERATION_LEASE_HEARTBEAT_MS = '10000';
+
+    const stop = startGenerationLeaseHeartbeat(db as any, 'H1');
+    stop();
+
+    const row = db.prepare('SELECT leaseUntil FROM manifests WHERE id = ?').get('H1') as any;
+    expect(row.leaseUntil).toBeGreaterThan(now + 30_000);
+    db.close();
+  });
+});

@@ -2,5 +2,5 @@
     "apiUrl": "http://127.0.0.1:9097",
     "mixedPort": 7897,
     "secret": "set-your-secret",
-    "tunMode": true
+    "tunMode": false
 }

@@ -66,8 +66,8 @@ function clampPercent(value: number): number {
 
 function healthScore(snapshot: OperationsSnapshot): number {
   const risk = snapshot.authRequired * 30
-    + (snapshot.metadataBlocked ?? 0) * 22
-    + (snapshot.metadataAuditDue ?? 0) * 8
+    + (snapshot.metadataBlocked - 0) * 22
+    + (snapshot.metadataAuditDue - 0) * 8
     + snapshot.qualityBlocked * 18
     + snapshot.uploadRetryDue * 12
     + snapshot.generationRetryDue * 10
@@ -77,8 +77,8 @@ function healthScore(snapshot: OperationsSnapshot): number {
   const momentum = Math.min(15, snapshot.generatedAssets * 1.5 + snapshot.promotedArms * 5 + snapshot.compliantGrowthOnly * 0.5);
   const rawScore = clampPercent(92 + momentum - risk);
   if (snapshot.authRequired > 0) return Math.min(rawScore, 55);
-  if ((snapshot.metadataBlocked ?? 0) > 0) return Math.min(rawScore, 65);
-  if ((snapshot.metadataAuditDue ?? 0) > 0) return Math.min(rawScore, 78);
+  if ((snapshot.metadataBlocked - 0) > 0) return Math.min(rawScore, 65);
+  if ((snapshot.metadataAuditDue - 0) > 0) return Math.min(rawScore, 78);
   if (snapshot.qualityBlocked > 0) return Math.min(rawScore, 70);
   if (snapshot.uploadRetryDue + snapshot.generationRetryDue > 0) return Math.min(rawScore, 82);
   return rawScore;
@@ -176,6 +176,7 @@ export const OpsDashboard: React.FC = () => {
               <div className="border border-[#00ff00]/20 bg-black/30 p-4 flex items-center justify-center">
                 <div
                   data-testid="ops-health-ring"
+                  data-health-value={String(score)}
                   className="relative w-40 h-40 rounded-full grid place-items-center"
                   style={{ background: `conic-gradient(#00ff00 ${score * 3.6}deg, rgba(0,255,0,0.12) 0deg)` }}
                 >
@@ -194,9 +195,9 @@ export const OpsDashboard: React.FC = () => {
                     { label: 'Assets', value: snapshot.generatedAssets, tone: '#00ff00' },
                     { label: 'Upload Retry', value: snapshot.uploadRetryDue, tone: '#facc15' },
                     { label: 'Learning Due', value: snapshot.learningDue, tone: '#38bdf8' },
-                    { label: 'Learning Wait', value: snapshot.learningWaiting ?? 0, tone: '#14b8a6' },
-                    { label: 'Metadata Risk', value: snapshot.metadataBlocked ?? 0, tone: '#a855f7' },
-                    { label: 'Metadata Audit', value: snapshot.metadataAuditDue ?? 0, tone: '#22c55e' },
+                    { label: 'Learning Wait', value: snapshot.learningWaiting - 0, tone: '#14b8a6' },
+                    { label: 'Metadata Risk', value: snapshot.metadataBlocked - 0, tone: '#a855f7' },
+                    { label: 'Metadata Audit', value: snapshot.metadataAuditDue - 0, tone: '#22c55e' },
                     { label: 'Quality Risk', value: snapshot.qualityBlocked, tone: '#ef4444' },
                     { label: 'Auth Review', value: snapshot.authRequired, tone: '#fb923c' },
                   ].map(metric => {
@@ -226,11 +227,11 @@ export const OpsDashboard: React.FC = () => {
               <div data-testid="ops-upload-retry" className="border border-[#00ff00]/10 p-3">UPLOAD RETRY: {snapshot.uploadRetryDue}</div>
               <div data-testid="ops-generation-retry" className="border border-[#00ff00]/10 p-3">GEN RETRY: {snapshot.generationRetryDue}</div>
               <div data-testid="ops-learning-due" className="border border-[#00ff00]/10 p-3">LEARN DUE: {snapshot.learningDue}</div>
-              <div data-testid="ops-learning-waiting" className="border border-[#00ff00]/10 p-3">LEARN WAIT: {snapshot.learningWaiting ?? 0}</div>
+              <div data-testid="ops-learning-waiting" className="border border-[#00ff00]/10 p-3">LEARN WAIT: {snapshot.learningWaiting - 0}</div>
               <div data-testid="ops-next-learning-due" className="border border-[#00ff00]/10 p-3 md:col-span-2">NEXT LEARN: {snapshot.nextLearningDueAt ? new Date(snapshot.nextLearningDueAt).toLocaleString() : 'n/a'}</div>
               <div data-testid="ops-auth-required" className="border border-[#00ff00]/10 p-3">AUTH: {snapshot.authRequired}</div>
-              <div data-testid="ops-metadata-blocked" className="border border-[#00ff00]/10 p-3">META: {snapshot.metadataBlocked ?? 0}</div>
-              <div data-testid="ops-metadata-audit-due" className="border border-[#00ff00]/10 p-3">META AUDIT: {snapshot.metadataAuditDue ?? 0}</div>
+              <div data-testid="ops-metadata-blocked" className="border border-[#00ff00]/10 p-3">META: {snapshot.metadataBlocked - 0}</div>
+              <div data-testid="ops-metadata-audit-due" className="border border-[#00ff00]/10 p-3">META AUDIT: {snapshot.metadataAuditDue - 0}</div>
               <div data-testid="ops-quality-blocked" className="border border-[#00ff00]/10 p-3">QUALITY: {snapshot.qualityBlocked}</div>
               <div data-testid="ops-platform-busy" className="border border-[#00ff00]/10 p-3">BUSY: {snapshot.platformBusyBacklog}</div>
               <div data-testid="ops-selector-drift" className="border border-[#00ff00]/10 p-3">SELECTOR: {snapshot.selectorDriftBacklog}</div>
@@ -321,3 +322,4 @@ export const OpsDashboard: React.FC = () => {
     </div>
   );
 };
+

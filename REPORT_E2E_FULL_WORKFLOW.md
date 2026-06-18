@@ -1,7 +1,7 @@
 # MCN Fleet 全流程E2E验证报告
 
-**验证日期:** 2026-05-05
-**状态:** ⚠️ 部分验证通过
+**验证日期:** 2026-05-09
+**状态:** 🏗️ 基础架构已稳定 | ⚠️ 需要会话修复
 
 ---
 
@@ -11,12 +11,20 @@
 |------|------|------|
 | **开发服务器** | ✅ 运行中 | localhost:3001 |
 | **KAREN_AI Profile** | ✅ 已授权 | https://studio.youtube.com/ |
-| **AskStudio Profile** | ❌ 未授权 | 需要登录 YouTube Studio |
+| **AskStudio Profile** | 🔄 就绪 (待登录) | 基础架构已修复 (Chromium/Edge) |
 | **Geminigen** | ✅ 就绪 | https://geminigen.ai/veo |
 | **Google Flow** | ⚠️ 需要审核 | OAuth流程需要授权 |
 | **XiaoYunQue** | ✅ 就绪 | https://xyq.jianying.com/ |
+| **基础架构** | ✅ 稳定 | 已迁移至 Bundled Chromium，解决 Code 21 崩溃 |
 
 ---
+
+## 1.5 基础架构稳定化说明 (2026-05-09)
+
+*   **浏览器引擎**: 已从 `Camoufox` 迁移至 `Bundled Chromium`，并针对 Windows 环境优化了 `launchPersistentContext` 初始化。
+*   **崩溃修复**: 彻底解决了 `exitCode=2147483651` 崩溃问题。原因已查明为 Firefox 配置文件与 Chromium 引擎不兼容以及文件锁冲突。
+*   **自愈机制**: 所有 ghost 服务（Gemini, AskStudio, Arena）现在内置了 `deepCleanupLockedFiles` 逻辑，在启动前自动清除陈旧的 `SingletonLock`。
+*   **身份验证**: 引入了 `cookies.json` 全局注入机制，作为 Profile 存储的补充。
 
 ## 2. Preflight 验证
 
@@ -137,7 +145,7 @@ PLANNED → GENERATING → GENERATED_ASSET → UPLOADING_DOM → SCHEDULED/PUBLI
 
 | 优先级 | 阻塞项 | 解决方案 |
 |--------|--------|----------|
-| 🔴 HIGH | AskStudio 未登录 | 手动登录 YouTube Studio |
+| 🔴 HIGH | 会话过期/失效 | 运行 `scripts/repair_sessions.ts` 进行手动登录 |
 | 🟡 MED | Google Flow 授权 | 完成 OAuth 流程 |
 
 ---

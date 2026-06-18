@@ -24,3 +24,18 @@ nul
 xyq_debug/
 memory/
 .codex/steering/
+
+# Local dev artifacts (do not commit)
+workspace/
+node_bin/
+scratch/
+.kilo/
+.qoder/
+database.sqlite
+*.sqlite
+*.mp4
+*.patch
+scratch_*.js
+scratch_*.cjs
+test_*.ts
+copy_node.ps1

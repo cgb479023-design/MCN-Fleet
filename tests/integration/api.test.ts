@@ -43,25 +43,8 @@ describe('API Integration', () => {
     app = express();
     app.use(express.json());
 
-    // Health endpoint (mirrors server/index.ts)
-    app.get('/api/health', (req, res) => {
-      try {
-        const testDb = DatabaseService.getInstance();
-        testDb.prepare('SELECT 1 as ok').get();
-        res.json({
-          status: 'ok',
-          service: 'mcn-fleet',
-          port: 3099,
-          uptimeSec: Math.floor(process.uptime()),
-          timestamp: new Date().toISOString()
-        });
-      } catch (error: any) {
-        res.status(500).json({
-          status: 'error',
-          message: error.message || 'Health check failed'
-        });
-      }
-    });
+    const { registerHealthRoutes } = await import('../../server/routes/healthRoutes');
+    registerHealthRoutes(app);
 
     // Fleet status endpoint
     const { FleetManager } = await import('../../server/services/fleetManager');
@@ -184,6 +167,18 @@ describe('API Integration', () => {
       expect(res.body.status).toBe('ok');
       expect(res.body.service).toBe('mcn-fleet');
       expect(res.body.port).toBe(3099);
+    });
+  });
+
+  describe('GET /api/ready', () => {
+    it('returns readiness checks', async () => {
+      const res = await request.get('/api/ready');
+      expect([200, 503]).toContain(res.status);
+      expect(['ok', 'degraded']).toContain(res.body.status);
+      expect(res.body.service).toBe('mcn-fleet');
+      expect(res.body.thresholds.maxActiveBacklog).toBeGreaterThanOrEqual(0);
+      expect(res.body.checks.db.ok).toBe(true);
+      expect(res.body.checks.queue.total).toBeGreaterThanOrEqual(0);
     });
   });
 

@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npx *)"
+      "Bash(npx *)",
+      "Bash(type *)",
+      "Bash(setx *)"
     ]
-  }
+  },
+  "$version": 3
 }

@@ -11,16 +11,21 @@ export class ErrorSelfHealingService {
     const lower = text.toLowerCase();
     const retryDelayMinutes = Math.min(60, 5 * Math.pow(2, Math.max(0, retryCount)));
 
+    if (/recoveronly did not find a generated video|did not find a generated video in dom or history/i.test(lower)) {
+      return ErrorSelfHealingService.retry('SELECTOR_DRIFT', retryDelayMinutes, 'history_dom_contract_drift', retryCount);
+    }
+
     if (/high traffic|too many requests|busy|rate limit|try again|temporarily unavailable/i.test(text)) {
       return ErrorSelfHealingService.retry('PLATFORM_BUSY', retryDelayMinutes, 'platform_backoff', retryCount);
     }
 
-    if (/login|sign in|oauth|account|captcha|consent|verify/i.test(lower)) {
+    if (/login|sign in|signed out|authorization required|oauth|account|captcha|consent|verify/i.test(lower)) {
+      const minutes = Math.min(12 * 60, Math.max(5, 5 * Math.pow(2, Math.min(6, Math.max(0, retryCount)))));
       return {
         category: 'AUTH_REQUIRED',
-        retryable: false,
-        nextRetryAt: null,
-        reason: 'manual_authentication_required',
+        retryable: true,
+        nextRetryAt: Date.now() + minutes * 60 * 1000,
+        reason: 'await_authentication',
       };
     }
 

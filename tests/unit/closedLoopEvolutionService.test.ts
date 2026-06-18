@@ -5,27 +5,28 @@ describe('ClosedLoopEvolutionService', () => {
   it('normalizes Ask Studio numeric signal text', () => {
     const service = new ClosedLoopEvolutionService();
     const snapshot = service.normalizeAskStudioResponse(
-      'audienceRetention',
-      'Ask Studio says: average view percentage is 73%, first 3s hold 88%, completion 61%. AI can make mistakes.'
+      'videoPerformance',
+      'Ask Studio says: algorithm score is 0.73, average view percentage is 73%, first 3s hold 88%, completion 61%. AI can make mistakes.'
     );
 
     expect(snapshot.status).toBe('COLLECTED');
+    expect(snapshot.values.algorithmScore).toBe(0.73);
     expect(snapshot.values.averageViewPercentage).toBe(73);
-    expect(snapshot.values.first3sHold).toBe(88);
-    expect(snapshot.numericValue).toBe(73);
+    expect(snapshot.numericValue).toBe(0.73);
   });
 
   it('detects extreme signal and burst cadence', () => {
     const service = new ClosedLoopEvolutionService();
     const signal = service.evaluateDecisionSignals([
-      service.normalizeAskStudioResponse('firstHourVelocity', '{"firstHourVelocity": 1300}'),
-      service.normalizeAskStudioResponse('audienceRetention', '{"averageViewPercentage": 82, "first3sHold": 92}'),
-      service.normalizeAskStudioResponse('rewatchRatio', '{"rewatchRatio": 0.76}')
+      service.normalizeAskStudioResponse('trafficAudience', '{"firstHourVelocity": 1300, "shortsFeedShare": 0.95}'),
+      service.normalizeAskStudioResponse('videoPerformance', '{"algorithmScore": 0.82, "apv": 0.85, "hasExtremeApv": true}'),
+      service.normalizeAskStudioResponse('channelOverview', '{"views": 5000, "lifecycleStage": "VIRAL"}')
     ]);
 
     expect(signal.signalLevel).toBe('EXTREME');
     expect(signal.burstMode).toBe(true);
     expect(signal.recommendedCadenceMinutes).toBe(120);
+    expect(signal.lifecycleStage).toBe('VIRAL');
   });
 
   it('repairs plan JSON and enforces title/safety constraints', () => {

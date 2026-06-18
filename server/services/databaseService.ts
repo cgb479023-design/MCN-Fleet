@@ -125,6 +125,8 @@ export class DatabaseService {
         metadataRepairedAt INTEGER,
         updatedAt INTEGER,
         leaseUntil INTEGER,
+        provenance TEXT,
+        authTimestamp INTEGER,
         FOREIGN KEY(channelId) REFERENCES channels(id)
       );
 
@@ -200,6 +202,90 @@ export class DatabaseService {
         firstSeenAt INTEGER,
         updatedAt INTEGER
       );
+
+      CREATE TABLE IF NOT EXISTS universes (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        description TEXT,
+        loreRules TEXT,
+        createdAt INTEGER,
+        updatedAt INTEGER
+      );
+
+      CREATE TABLE IF NOT EXISTS characters (
+        id TEXT PRIMARY KEY,
+        universeId TEXT,
+        name TEXT,
+        description TEXT,
+        traits TEXT,
+        createdAt INTEGER,
+        updatedAt INTEGER,
+        FOREIGN KEY(universeId) REFERENCES universes(id)
+      );
+
+      CREATE TABLE IF NOT EXISTS events (
+        id TEXT PRIMARY KEY,
+        universeId TEXT,
+        name TEXT,
+        description TEXT,
+        timeline TEXT,
+        status TEXT,
+        traitsImpact TEXT,
+        createdAt INTEGER,
+        updatedAt INTEGER,
+        FOREIGN KEY(universeId) REFERENCES universes(id)
+      );
+
+      CREATE TABLE IF NOT EXISTS timelines (
+        id TEXT PRIMARY KEY,
+        universeId TEXT,
+        name TEXT,
+        description TEXT,
+        status TEXT,
+        createdAt INTEGER,
+        updatedAt INTEGER,
+        FOREIGN KEY(universeId) REFERENCES universes(id)
+      );
+
+      CREATE TABLE IF NOT EXISTS dfl_predictions (
+        id TEXT PRIMARY KEY,
+        manifestId TEXT UNIQUE,
+        theme TEXT,
+        hookType TEXT,
+        predictedViews INTEGER,
+        predictedRetention REAL,
+        predictedCtr REAL,
+        timestamp INTEGER,
+        FOREIGN KEY(manifestId) REFERENCES manifests(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS dfl_actuals (
+        id TEXT PRIMARY KEY,
+        manifestId TEXT UNIQUE,
+        actualViews INTEGER,
+        actualRetention REAL,
+        actualCtr REAL,
+        timestamp INTEGER,
+        FOREIGN KEY(manifestId) REFERENCES manifests(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS dfl_comparisons (
+        id TEXT PRIMARY KEY,
+        manifestId TEXT UNIQUE,
+        viewsDelta INTEGER,
+        retentionDelta REAL,
+        ctrDelta REAL,
+        accuracyScore REAL,
+        timestamp INTEGER,
+        FOREIGN KEY(manifestId) REFERENCES manifests(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS dfl_weights (
+        key TEXT PRIMARY KEY,
+        weight REAL,
+        sampleSize INTEGER DEFAULT 0,
+        updatedAt INTEGER
+      );
     `);
 
     this.ensureColumn(db, 'manifests', 'scheduledDate', 'ALTER TABLE manifests ADD COLUMN scheduledDate TEXT;');
@@ -249,6 +335,15 @@ export class DatabaseService {
     this.ensureColumn(db, 'manifests', 'metadataRepairedAt', 'ALTER TABLE manifests ADD COLUMN metadataRepairedAt INTEGER;');
     this.ensureColumn(db, 'manifests', 'updatedAt', 'ALTER TABLE manifests ADD COLUMN updatedAt INTEGER;');
     this.ensureColumn(db, 'manifests', 'leaseUntil', 'ALTER TABLE manifests ADD COLUMN leaseUntil INTEGER;');
+    this.ensureColumn(db, 'manifests', 'provenance', 'ALTER TABLE manifests ADD COLUMN provenance TEXT;');
+    this.ensureColumn(db, 'manifests', 'authTimestamp', 'ALTER TABLE manifests ADD COLUMN authTimestamp INTEGER;');
+    
+    // Universe-Centric Upgrades (Phase 5)
+    this.ensureColumn(db, 'manifests', 'universeId', 'ALTER TABLE manifests ADD COLUMN universeId TEXT;');
+    this.ensureColumn(db, 'manifests', 'eventId', 'ALTER TABLE manifests ADD COLUMN eventId TEXT;');
+    this.ensureColumn(db, 'manifests', 'characterIds', 'ALTER TABLE manifests ADD COLUMN characterIds TEXT;');
+    this.ensureColumn(db, 'manifests', 'episodeNumber', 'ALTER TABLE manifests ADD COLUMN episodeNumber INTEGER;');
+    this.ensureColumn(db, 'manifests', 'canonical', 'ALTER TABLE manifests ADD COLUMN canonical INTEGER DEFAULT 1;');
 
     this.ensureColumn(db, 'viral_genes', 'sourceChannel', 'ALTER TABLE viral_genes ADD COLUMN sourceChannel TEXT;');
     this.ensureColumn(db, 'retention_snapshots', 'viewCount', 'ALTER TABLE retention_snapshots ADD COLUMN viewCount INTEGER;');

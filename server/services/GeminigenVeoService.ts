@@ -5,6 +5,9 @@ import { SysLogService } from './sysLogService';
 import { StealthProfile } from '../matrix/StealthProfile';
 import { VideoPromptSanitizer } from './VideoPromptSanitizer';
 
+import { DflLearningService } from './dflLearningService';
+import { AutoPivotService } from './autoPivotService';
+
 /**
  * GeminigenVeoService — AI video generation via Geminigen.ai (Veo 3.1 / Sora 2)
  * 
@@ -72,18 +75,22 @@ export class GeminigenVeoService {
 
     /**
      * Generate video using Geminigen's Veo 3.1 engine.
-     * 
-     * @param channelId - Channel identifier for logging
-     * @param prompt - Video description prompt
-     * @param model - AI model to use: 'veo3.1' | 'sora2' | 'grok'
-     * @returns Local file path to downloaded MP4
      */
     public async generateVideo(
         channelId: string,
         prompt: string,
         model: 'veo3.1' | 'sora2' | 'grok' = 'veo3.1'
     ): Promise<string> {
-        const sanitizedPrompt = VideoPromptSanitizer.sanitize(prompt, `geminigen:${channelId}`);
+        // Enforce latest DFL strategy weights and pivot overrides
+        const dflContext = DflLearningService.getStrategyContext();
+        const pivotRec = AutoPivotService.assessPivot();
+        const enrichedPrompt = [
+            prompt,
+            dflContext,
+            pivotRec.shouldPivot ? pivotRec.promptOverride : ''
+        ].filter(Boolean).join('\n');
+
+        const sanitizedPrompt = VideoPromptSanitizer.sanitize(enrichedPrompt, `geminigen:${channelId}`);
         SysLogService.info(`[Geminigen] [${channelId}] Starting ${model} video generation...`);
         SysLogService.info(`[Geminigen] [${channelId}] Prompt: "${sanitizedPrompt.substring(0, 80)}..."`);
 
@@ -91,39 +98,26 @@ export class GeminigenVeoService {
         if (!this.page) throw new Error('[Geminigen] Browser page not initialized');
 
         try {
-            // 1. Navigate to Geminigen and ensure we're logged in
             await this.ensureLoggedIn();
-
-            // 2. Navigate to the video generation page
             SysLogService.info(`[Geminigen] [${channelId}] Navigating to video generation...`);
             await this.page.goto('https://geminigen.ai/veo', {
                 waitUntil: 'domcontentloaded',
                 timeout: 20000
             });
             await this.waitForSettledPage();
-
-            // 3. Select the model if multiple options are available
             await this.selectModel(model);
-
-            // 4. Input the prompt
             SysLogService.info(`[Geminigen] [${channelId}] Entering prompt...`);
             await this.inputPrompt(sanitizedPrompt);
-
-            // 5. Handle Cloudflare Turnstile challenge if present
             await this.handleTurnstile();
-
-            // 6. Click Generate
             SysLogService.info(`[Geminigen] [${channelId}] Triggering generation...`);
             await this.clickGenerate();
 
-            // 7. Wait for generation to complete
-            SysLogService.info(`[Geminigen] [${channelId}] Waiting for ${model} to generate video (1-5 minutes)...`);
+            SysLogService.info(`[Geminigen] [${channelId}] Waiting for ${model} to generate video (1-10 minutes)...`);
             const completed = await this.waitForGeneration(channelId);
             if (!completed) {
-                throw new Error(`Video generation timed out after 5 minutes`);
+                throw new Error(`Video generation timed out after 10 minutes`);
             }
 
-            // 8. Download the result
             SysLogService.info(`[Geminigen] [${channelId}] Downloading generated video...`);
             const outputPath = await this.downloadResult(channelId);
 
@@ -141,24 +135,14 @@ export class GeminigenVeoService {
         }
     }
 
-    /**
-     * Ensure we're logged into Geminigen (uses Google OAuth).
-     */
     private async ensureLoggedIn(): Promise<void> {
         if (!this.page) return;
-
-        await this.page.goto('https://geminigen.ai/veo', {
-            waitUntil: 'domcontentloaded',
-            timeout: 15000
-        });
+        await this.page.goto('https://geminigen.ai/veo', { waitUntil: 'domcontentloaded', timeout: 15000 });
         await this.waitForSettledPage();
 
-        // Check if we need to log in
         const loginStatus = await this.page.evaluate(() => {
             const body = document.body.textContent || '';
-            // Look for user profile indicators (logged in)
             const hasProfile = document.querySelector('[class*="avatar"], [class*="user"], [class*="profile"]');
-            // Look for login/signup buttons
             const hasLoginBtn = body.includes('Sign in') || body.includes('Log in') || body.includes('Google');
             if (hasProfile) return 'logged_in';
             if (hasLoginBtn) return 'needs_login';
@@ -167,36 +151,24 @@ export class GeminigenVeoService {
 
         if (loginStatus === 'needs_login') {
             SysLogService.info('[Geminigen] Attempting Google OAuth login...');
-            // Click Google sign-in button
-            const googleLogin = await this.page.$(
-                'button:has-text("Google"), button:has-text("Sign in"), [class*="google"], [data-provider="google"]'
-            );
+            const googleLogin = await this.page.$('button:has-text("Google"), button:has-text("Sign in"), [class*="google"], [data-provider="google"]');
             if (googleLogin) {
                 await googleLogin.click();
                 await this.waitForSettledPage();
-                // Google OAuth popup will use our existing Google session from persistent context
-                SysLogService.info('[Geminigen] Google OAuth initiated, waiting for redirect...');
                 await this.waitForSettledPage();
-            } else {
-                SysLogService.warn('[Geminigen] Could not find Google login button');
             }
         } else {
             SysLogService.info('[Geminigen] Already logged in');
         }
     }
 
-    /**
-     * Select the AI model (Veo 3.1, Sora 2, or Grok).
-     */
     private async selectModel(model: string): Promise<void> {
         if (!this.page) return;
-
         const modelLabels: Record<string, string[]> = {
             'veo3.1': ['Veo 3.1', 'Veo', 'veo3', 'Veo 3.1 Fast'],
             'sora2': ['Sora 2', 'Sora', 'sora2'],
             'grok': ['Grok', 'grok']
         };
-
         const labels = modelLabels[model] || [model];
         for (const label of labels) {
             try {
@@ -209,34 +181,11 @@ export class GeminigenVeoService {
                 }
             } catch { continue; }
         }
-
-        // Fallback: try clicking model selector tabs/dropdown
-        await this.page.evaluate((modelName) => {
-            const els = document.querySelectorAll('button, [role="tab"], [class*="tab"], [class*="model"]');
-            for (const el of els) {
-                if (el.textContent?.toLowerCase().includes(modelName.toLowerCase())) {
-                    (el as HTMLElement).click();
-                    return;
-                }
-            }
-        }, model);
     }
 
-    /**
-     * Input the prompt text into the generation form.
-     */
     private async inputPrompt(prompt: string): Promise<void> {
         if (!this.page) return;
-
-        const selectors = [
-            'textarea[placeholder*="prompt" i]',
-            'textarea[placeholder*="describe" i]',
-            'textarea[placeholder*="Enter" i]',
-            'textarea',
-            '[contenteditable="true"]',
-            'input[type="text"][placeholder*="prompt" i]',
-        ];
-
+        const selectors = ['textarea[placeholder*="prompt" i]', 'textarea[placeholder*="describe" i]', 'textarea', '[contenteditable="true"]'];
         for (const selector of selectors) {
             try {
                 const el = await this.page.$(selector);
@@ -244,277 +193,150 @@ export class GeminigenVeoService {
                     await el.click();
                     await el.fill('');
                     await el.type(prompt, { delay: 15 });
-                    SysLogService.info(`[Geminigen] Prompt entered via: ${selector}`);
                     return;
                 }
             } catch { continue; }
         }
-
-        // Fallback: type into first visible textarea
-        await this.page.evaluate((text) => {
-            const textareas = document.querySelectorAll('textarea');
-            for (const ta of textareas) {
-                if ((ta as HTMLElement).offsetParent !== null) {
-                    ta.value = text;
-                    ta.dispatchEvent(new Event('input', { bubbles: true }));
-                    ta.dispatchEvent(new Event('change', { bubbles: true }));
-                    return;
-                }
-            }
-        }, prompt);
     }
 
-    /**
-     * Handle Cloudflare Turnstile challenge if present.
-     * Turnstile is typically auto-solved in headed mode; in headless we wait for it.
-     */
     private async handleTurnstile(): Promise<void> {
         if (!this.page) return;
-
-        const hasTurnstile = await this.page.evaluate(() => {
-            return !!document.querySelector('[class*="turnstile"], iframe[src*="turnstile"]');
-        });
-
+        const hasTurnstile = await this.page.evaluate(() => !!document.querySelector('[class*="turnstile"], iframe[src*="turnstile"]'));
         if (hasTurnstile) {
             SysLogService.info('[Geminigen] Cloudflare Turnstile detected, waiting for auto-solve...');
-            // Turnstile usually auto-resolves in ~2-5 seconds
             await this.page.waitForTimeout(8000);
-
-            // Check if it passed
-            const passed = await this.page.evaluate(() => {
-                const turnstile = document.querySelector('[class*="turnstile"]');
-                if (!turnstile) return true; // Gone = passed
-                const text = turnstile.textContent || '';
-                return text.includes('Success') || text.includes('✓');
-            });
-
-            if (passed) {
-                SysLogService.info('[Geminigen] Turnstile challenge passed ✅');
-            } else {
-                SysLogService.warn('[Geminigen] Turnstile may still be pending...');
-                await this.page.waitForTimeout(5000); // Extra wait
-            }
         }
     }
 
-    /**
-     * Click the Generate/Create button.
-     */
     private async clickGenerate(): Promise<void> {
         if (!this.page) return;
-
-        const buttonTexts = ['Generate', 'Create', 'Submit', 'Start', 'Make video', 'Create Video'];
+        const buttonTexts = ['Generate', 'Create', 'Submit', 'Start', 'Create Video'];
         for (const text of buttonTexts) {
             try {
                 const btn = await this.page.$(`:text("${text}")`);
                 if (btn && await btn.isVisible()) {
                     await btn.click();
-                    SysLogService.info(`[Geminigen] Clicked: "${text}"`);
                     return;
                 }
             } catch { continue; }
         }
-
-        // Fallback: find submit-like button by class/role
-        await this.page.evaluate(() => {
-            const btns = Array.from(document.querySelectorAll('button[type="submit"], button[class*="generate"], button[class*="submit"], button[class*="primary"]'));
-            const btn = btns.find(b => (b as HTMLElement).offsetParent !== null);
-            if (btn) (btn as HTMLElement).click();
-        });
     }
 
-    /**
-     * Wait for video generation to complete.
-     * Monitors both UI indicators and Supabase realtime events.
-     */
-    private async waitForGeneration(channelId: string, maxWaitMs = 300000): Promise<boolean> {
+    private async waitForGeneration(channelId: string, maxWaitMs = 600000): Promise<boolean> {
         if (!this.page) return false;
         const startTime = Date.now();
-
         while (Date.now() - startTime < maxWaitMs) {
             const status = await this.safeEvaluate(() => {
                 const body = document.body.textContent || '';
-
-                // Check for video element (generation complete)
                 const videos = document.querySelectorAll('video');
-                for (const v of videos) {
-                    if (v.src && (v.src.startsWith('http') || v.src.startsWith('blob:'))) {
-                        return 'VIDEO_READY';
-                    }
-                }
-
-                // Check for download button (means video is ready)
-                const downloadBtn = Array.from(document.querySelectorAll('button, a, [class*="download"]')).find((el) => {
-                    if (el instanceof HTMLAnchorElement && el.hasAttribute('download')) return true;
-                    const text = (el.textContent || '').toLowerCase();
-                    const className = (el.getAttribute('class') || '').toLowerCase();
-                    return text.includes('download') || className.includes('download');
-                });
+                for (const v of videos) { if (v.src && (v.src.startsWith('http') || v.src.startsWith('blob:'))) return 'VIDEO_READY'; }
+                const downloadBtn = Array.from(document.querySelectorAll('button, a, [class*="download"]')).find(el => (el instanceof HTMLAnchorElement && el.hasAttribute('download')) || el.textContent?.toLowerCase().includes('download'));
                 if (downloadBtn) return 'DOWNLOAD_READY';
-
-                // Check for progress indicators
-                const progressMatch = body.match(/(\d+)\s*%/);
-                if (progressMatch) return `PROGRESS:${progressMatch[1]}`;
-
-                // Check loading/generating states
-                if (body.match(/generating|processing|creating|rendering|queued|in queue/i)) {
-                    return 'GENERATING';
-                }
-
-                // Check for errors
-                if (body.match(/error|failed|quota|limit reached|try again/i)) {
-                    return 'ERROR';
-                }
-
+                if (body.match(/generating|processing|creating|rendering|queued/i)) return 'GENERATING';
+                if (body.match(/error|failed|quota|limit/i)) return 'ERROR';
                 return 'WAITING';
             }, 'WAITING');
 
-            if (status === 'VIDEO_READY' || status === 'DOWNLOAD_READY') {
-                SysLogService.info(`[Geminigen] [${channelId}] ✅ Video generation complete!`);
-                return true;
-            }
-            if (status === 'ERROR') {
-                SysLogService.error(`[Geminigen] [${channelId}] ❌ Generation error detected`);
-                return false;
-            }
-            if (status.startsWith('PROGRESS:')) {
-                SysLogService.info(`[Geminigen] [${channelId}] Progress: ${status.split(':')[1]}%`);
-            } else {
-                const elapsed = Math.round((Date.now() - startTime) / 1000);
-                SysLogService.info(`[Geminigen] [${channelId}] ${status} (${elapsed}s)`);
-            }
-
+            if (status === 'VIDEO_READY' || status === 'DOWNLOAD_READY') return true;
+            if (status === 'ERROR') return false;
+            
+            const elapsed = Math.round((Date.now() - startTime) / 1000);
+            SysLogService.info(`[Geminigen] [${channelId}] ${status} (${elapsed}s)`);
             await this.page.waitForTimeout(5000);
         }
-
         return false;
     }
 
-    /**
-     * Download the generated video.
-     * Tries: download button → video src extraction → blob extraction.
-     */
     private async downloadResult(channelId: string): Promise<string> {
         if (!this.page) throw new Error('Page not initialized');
         const outputPath = path.join(this.downloadDir, `geminigen_${channelId}_${Date.now()}.mp4`);
-
-        // Strategy 1: Click download button
-        try {
-            const downloadBtn = await this.page.$(
-                'button:has-text("Download"), a[download], [class*="download"]:not([class*="icon"])'
-            );
-            if (downloadBtn) {
-                const download = await Promise.race([
-                    this.page.waitForEvent('download', { timeout: 15000 }),
-                    downloadBtn.click().then(() => null)
-                ]);
-                if (download && typeof download !== 'undefined' && 'saveAs' in (download as any)) {
-                    await (download as any).saveAs(outputPath);
-                    SysLogService.info(`[Geminigen] Downloaded via button: ${outputPath}`);
-                    return outputPath;
-                }
-            }
-        } catch {
-            SysLogService.warn('[Geminigen] Download button approach failed, trying source extraction...');
-        }
-
-        // Strategy 2: Extract video source URL
         const videoSrc = await this.page.evaluate(() => {
-            const videos = document.querySelectorAll('video');
-            for (const v of videos) {
-                if (v.src && v.src.startsWith('http')) return v.src;
-                const sources = v.querySelectorAll('source');
-                for (const s of sources) {
-                    if (s.src && s.src.startsWith('http')) return s.src;
-                }
-            }
-            // Check for video in history/results panel
-            const links = document.querySelectorAll('a[href*=".mp4"], a[href*="video"]');
-            for (const link of links) {
-                const href = (link as HTMLAnchorElement).href;
-                if (href && href.includes('.mp4')) return href;
-            }
+            const v = document.querySelector('video');
+            if (v && v.src && v.src.startsWith('http')) return v.src;
+            const a = document.querySelector('a[href*=".mp4"]');
+            if (a) return (a as HTMLAnchorElement).href;
             return null;
         });
 
         if (videoSrc) {
-            SysLogService.info(`[Geminigen] Downloading from: ${videoSrc.substring(0, 80)}...`);
             const response = await this.page.request.get(videoSrc);
-            const buffer = await response.body();
-            fs.writeFileSync(outputPath, buffer);
-            SysLogService.info(`[Geminigen] Downloaded: ${outputPath} (${(buffer.length / 1024 / 1024).toFixed(1)}MB)`);
+            fs.writeFileSync(outputPath, await response.body());
             return outputPath;
         }
 
-        // Strategy 3: Blob URL extraction
         const blobData = await this.page.evaluate(async () => {
-            const videos = document.querySelectorAll('video');
-            for (const v of videos) {
-                if (v.src && v.src.startsWith('blob:')) {
-                    try {
-                        const resp = await fetch(v.src);
-                        const blob = await resp.blob();
-                        const reader = new FileReader();
-                        return new Promise<string>((resolve) => {
-                            reader.onloadend = () => resolve(reader.result as string);
-                            reader.readAsDataURL(blob);
-                        });
-                    } catch { continue; }
-                }
+            const v = document.querySelector('video');
+            if (v && v.src && v.src.startsWith('blob:')) {
+                const resp = await fetch(v.src);
+                const blob = await resp.blob();
+                return new Promise<string>((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result as string);
+                    reader.readAsDataURL(blob);
+                });
             }
             return null;
         });
 
         if (blobData) {
-            const base64 = blobData.split(',')[1];
+            const base64 = (blobData as string).split(',')[1];
             fs.writeFileSync(outputPath, Buffer.from(base64, 'base64'));
-            SysLogService.info(`[Geminigen] Downloaded via blob: ${outputPath}`);
             return outputPath;
         }
 
-        throw new Error('Could not download generated video from Geminigen');
+        throw new Error('Could not download generated video');
     }
 
-    /**
-     * Cleanup browser context.
-     */
     public async cleanup(): Promise<void> {
         if (this.context) {
             await this.context.close();
             this.context = null;
             this.page = null;
-            SysLogService.info('[Geminigen] Browser context closed.');
         }
     }
 
     private async waitForSettledPage(extraDelayMs = 1500): Promise<void> {
         if (!this.page) return;
-
         await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
         await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
+        await this.handlePopups();
         await this.page.waitForTimeout(extraDelayMs);
+    }
+
+    private async handlePopups(): Promise<void> {
+        if (!this.page) return;
+        try {
+            // Dismiss common marketing popups (e.g. Grok Max, SPECIAL COMBO)
+            const dismissSelectors = [
+                'button:has-text("OK")',
+                'button:has-text("Close")',
+                'button:has-text("Dismiss")',
+                '[aria-label*="close" i]',
+                '[class*="close" i] button',
+                '.modal-close',
+                '.popup-close'
+            ];
+
+            for (const selector of dismissSelectors) {
+                const btn = await this.page.$(selector);
+                if (btn && await btn.isVisible()) {
+                    await btn.click();
+                    SysLogService.info(`[Geminigen] Dismissed popup via: ${selector}`);
+                    await this.page.waitForTimeout(500);
+                }
+            }
+        } catch { /* ignore */ }
     }
 
     private async safeEvaluate<T>(fn: () => T, fallback: T, retries = 3): Promise<T> {
         if (!this.page) return fallback;
-
         for (let attempt = 0; attempt < retries; attempt++) {
             try {
                 return await this.page.evaluate(fn);
-            } catch (error: any) {
-                if (!this.isNavigationInterruption(error) || attempt === retries - 1) {
-                    throw error;
-                }
-                SysLogService.warn('[Geminigen] Evaluation interrupted by navigation. Retrying...');
+            } catch {
                 await this.waitForSettledPage(1000);
             }
         }
-
         return fallback;
-    }
-
-    private isNavigationInterruption(error: any): boolean {
-        const message = String(error?.message || error || '');
-        return message.includes('Execution context was destroyed') || message.includes('Cannot find context with specified id');
     }
 }

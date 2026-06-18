@@ -1,11 +1,16 @@
 export class ApiService {
+  private static readonly defaultTimeoutMs = 90_000;
+
   /**
    * Core request wrapper handling fetch and global error broadcasting.
    */
   static async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), this.defaultTimeoutMs);
     try {
       const response = await fetch(endpoint, {
         ...options,
+        signal: options.signal || controller.signal,
         headers: {
           'Content-Type': 'application/json',
           ...options.headers,
@@ -26,6 +31,8 @@ export class ApiService {
         detail: { message: error.message, endpoint } 
       }));
       throw error;
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 

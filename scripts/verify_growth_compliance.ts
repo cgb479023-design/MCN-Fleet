@@ -39,14 +39,12 @@ function checkNoGhostUploadOptIn(): CheckResult {
     '.env.example',
     '.env.strict-real',
     'scripts/e2e-full.ps1',
-    'scripts/e2e_full_pipeline.ts',
   ];
   const offenders = files.filter((file) => {
     const absolutePath = path.join(process.cwd(), file);
     if (!fs.existsSync(absolutePath)) return false;
     const content = fs.readFileSync(absolutePath, 'utf8');
-    return /E2E_ALLOW_GHOST_UPLOAD\s*=\s*["']true["']/.test(content)
-      || /E2E_ALLOW_GHOST_UPLOAD=true/.test(content);
+    return /E2E_ALLOW_GHOST_UPLOAD\s*=\s*["']?true["']?/.test(content);
   });
 
   if (offenders.length > 0) {

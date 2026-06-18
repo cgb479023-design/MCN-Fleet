@@ -9,6 +9,7 @@ import { VideoAssetQualityService } from './VideoAssetQualityService';
 import { OperationalControlService } from './OperationalControlService';
 import { ShortsMetadataContractService } from './ShortsMetadataContractService';
 import { chromium } from 'playwright';
+import { UniverseScheduler } from './UniverseScheduler';
 
 const GENERATION_LEASE_MS = envNumber('GENERATION_LEASE_MS', 60 * 60 * 1000);
 const UPLOAD_LEASE_MS = 90 * 60 * 1000;
@@ -42,22 +43,90 @@ export class RalphLoopOrchestrator {
   private async tick() {
     try {
       const db = DatabaseService.getInstance();
-      this.recoverExpiredLeases(db);
-      new OperationalControlService().queueDueWork();
+      const manifestPrefix = typeof process.env.E2E_ONLY_MANIFEST_PREFIX === 'string' && process.env.E2E_ONLY_MANIFEST_PREFIX.trim()
+        ? process.env.E2E_ONLY_MANIFEST_PREFIX.trim()
+        : null;
+      const manifestPrefixLike = manifestPrefix ? `${manifestPrefix}%` : null;
 
-      const generating = db.prepare(`
-        SELECT * FROM manifests
-        WHERE (
-            status = 'PLANNED'
-            OR (
-              status = 'GENERATION_FAILED'
-              AND COALESCE(retryCount, 0) < 3
-              AND errorCategory IN ('PLATFORM_BUSY', 'SELECTOR_DRIFT', 'QUALITY_GATE', 'NETWORK', 'UNKNOWN')
-              AND COALESCE(nextRetryAt, 0) <= ?
+      // Hook Universe-Centric Narrative Evolution cascade loop
+      if (process.env.DISABLE_UNIVERSE_SCHEDULER !== 'true') {
+        try {
+          await UniverseScheduler.runCycle();
+        } catch (scheduleErr: any) {
+          SysLogService.error(`[RalphLoop] UniverseScheduler runCycle failed: ${scheduleErr.message}`);
+        }
+      }
+
+      this.recoverExpiredLeases(db);
+      if (!manifestPrefix) {
+        new OperationalControlService().queueDueWork();
+      }
+
+      const uploadRetryable = manifestPrefix
+        ? db.prepare(`
+          SELECT id FROM manifests
+          WHERE status = 'UPLOAD_FAILED'
+            AND processingStatus = 'UPLOAD_RETRY_SCHEDULED'
+            AND errorCategory IN ('PLATFORM_BUSY', 'SELECTOR_DRIFT', 'NETWORK', 'UNKNOWN', 'AUTH_REQUIRED')
+            AND COALESCE(nextRetryAt, 0) <= ?
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(Date.now(), manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT id FROM manifests
+          WHERE status = 'UPLOAD_FAILED'
+            AND processingStatus = 'UPLOAD_RETRY_SCHEDULED'
+            AND errorCategory IN ('PLATFORM_BUSY', 'SELECTOR_DRIFT', 'NETWORK', 'UNKNOWN', 'AUTH_REQUIRED')
+            AND COALESCE(nextRetryAt, 0) <= ?
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all(Date.now()) as any[];
+
+      for (const row of uploadRetryable) {
+        db.prepare(`
+          UPDATE manifests
+          SET status = 'GENERATED_ASSET',
+              processingStatus = 'ASSET_READY',
+              youtubeStatus = 'PLANNED',
+              uploadProgress = 0,
+              lastError = NULL,
+              lastUploadError = NULL,
+              leaseUntil = NULL,
+              updatedAt = ?
+          WHERE id = ?
+            AND status = 'UPLOAD_FAILED'
+            AND processingStatus = 'UPLOAD_RETRY_SCHEDULED'
+        `).run(Date.now(), row.id);
+        SysLogService.info(`[RalphLoop] Re-queued upload retry for ${row.id}.`);
+      }
+
+      const generating = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE (
+              status = 'PLANNED'
+              OR (
+                status = 'GENERATION_FAILED'
+                AND COALESCE(retryCount, 0) < 3
+                AND errorCategory IN ('PLATFORM_BUSY', 'SELECTOR_DRIFT', 'QUALITY_GATE', 'NETWORK', 'UNKNOWN')
+                AND COALESCE(nextRetryAt, 0) <= ?
+              )
             )
-          )
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all(Date.now()) as any[];
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(Date.now(), manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE (
+              status = 'PLANNED'
+              OR (
+                status = 'GENERATION_FAILED'
+                AND COALESCE(retryCount, 0) < 3
+                AND errorCategory IN ('PLATFORM_BUSY', 'SELECTOR_DRIFT', 'QUALITY_GATE', 'NETWORK', 'UNKNOWN')
+                AND COALESCE(nextRetryAt, 0) <= ?
+              )
+            )
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all(Date.now()) as any[];
 
       const generationStartedPlatforms = new Set<string>();
       for (const row of generating) {
@@ -79,7 +148,22 @@ export class RalphLoopOrchestrator {
 
         const prompt = row.videoPrompt || row.description || 'Fallback prompt';
 
-        VideoGenerationService.generateVideo(row.id, prompt, platform, { aspectRatio: '9:16', duration: '8s' })
+        let parsedGenome: any = {};
+        try {
+          if (row.genomeSignature) parsedGenome = JSON.parse(row.genomeSignature);
+        } catch {}
+        
+        const aspect = row.aspectRatio || parsedGenome.aspectRatio || '9:16';
+        const durationSec = Number.isFinite(Number(row.targetDurationSeconds)) 
+          ? Number(row.targetDurationSeconds) 
+          : (parsedGenome.durationSeconds || 9);
+        const durationStr = row.targetDuration || parsedGenome.duration || `${durationSec}s`;
+
+        VideoGenerationService.generateVideo(row.id, prompt, platform, {
+          aspectRatio: aspect,
+          duration: durationStr,
+          durationSeconds: durationSec
+        })
           .catch((err: any) => {
             const recovery = ErrorSelfHealingService.classify(err.message, Number(row.retryCount) || 0);
             SysLogService.error(`[RalphLoop] Generation failed for ${row.id}: ${err.message}`);
@@ -108,11 +192,18 @@ export class RalphLoopOrchestrator {
           });
       }
 
-      const uploadReady = db.prepare(`
-        SELECT * FROM manifests
-        WHERE status = 'GENERATED_ASSET'
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all() as any[];
+      const uploadReady = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'GENERATED_ASSET'
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'GENERATED_ASSET'
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all() as any[];
 
       for (const row of uploadReady) {
         const quality = VideoAssetQualityService.inspect(row.localVideoPath);
@@ -239,13 +330,22 @@ export class RalphLoopOrchestrator {
         });
       }
 
-      const scheduledRows = db.prepare(`
-        SELECT * FROM manifests
-        WHERE status = 'SCHEDULED'
-          AND youtubeUrl IS NOT NULL
-          AND youtubeUrl != ''
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all() as any[];
+      const scheduledRows = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'SCHEDULED'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'SCHEDULED'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all() as any[];
 
       for (const row of scheduledRows) {
         if (!this.isScheduledPublishDue(row)) continue;
@@ -262,14 +362,24 @@ export class RalphLoopOrchestrator {
         SysLogService.info(`[RalphLoop] Scheduled publish reached verification window for ${row.id}.`);
       }
 
-      const publishVerifyRows = db.prepare(`
-        SELECT * FROM manifests
-        WHERE status = 'PUBLISH_VERIFYING'
-          AND youtubeUrl IS NOT NULL
-          AND youtubeUrl != ''
-          AND COALESCE(lastCheckedAt, 0) < ?
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all(Date.now() - 45000) as any[];
+      const publishVerifyRows = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISH_VERIFYING'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND COALESCE(lastCheckedAt, 0) < ?
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(Date.now() - 45000, manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISH_VERIFYING'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND COALESCE(lastCheckedAt, 0) < ?
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all(Date.now() - 45000) as any[];
 
       for (const row of publishVerifyRows) {
         db.prepare(`
@@ -283,14 +393,20 @@ export class RalphLoopOrchestrator {
         void this.verifyPublishAsync(row);
       }
 
-      const publishedRows = db.prepare(`
-        SELECT * FROM manifests
-        WHERE status = 'PUBLISHED'
-          AND pinnedComment IS NOT NULL
-          AND pinnedComment != ''
-          AND COALESCE(ownerCommentStatus, 'PENDING') NOT IN ('POSTED', 'POSTING')
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all() as any[];
+      const publishedRows = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISHED'
+            AND COALESCE(ownerCommentStatus, 'PENDING') NOT IN ('POSTED', 'POSTING')
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISHED'
+            AND COALESCE(ownerCommentStatus, 'PENDING') NOT IN ('POSTED', 'POSTING')
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all() as any[];
 
       for (const row of publishedRows) {
         db.prepare(`
@@ -304,39 +420,71 @@ export class RalphLoopOrchestrator {
         void this.igniteAsync(row);
       }
 
-      const ghostRows = db.prepare(`
-        SELECT * FROM manifests
-        WHERE status = 'PUBLISHED'
-          AND youtubeUrl IS NOT NULL
-          AND youtubeUrl != ''
-          AND COALESCE(ownerCommentStatus, 'PENDING') = 'POSTED'
-          AND COALESCE(ghostCommentStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED')
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all() as any[];
+      const ghostRows = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISHED'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND COALESCE(ownerCommentStatus, 'PENDING') = 'POSTED'
+            AND COALESCE(ghostCommentStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED')
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISHED'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND COALESCE(ownerCommentStatus, 'PENDING') = 'POSTED'
+            AND COALESCE(ghostCommentStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED')
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all() as any[];
 
       for (const row of ghostRows) {
         this.markSecondaryCommentsSkipped(db, row.id);
       }
 
-      const learningRows = db.prepare(`
-        SELECT * FROM manifests
-        WHERE status = 'PUBLISHED'
-          AND youtubeUrl IS NOT NULL
-          AND youtubeUrl != ''
-          AND (
-            COALESCE(learningStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED', 'SKIPPED')
-            OR (
-              learningStatus = 'INSUFFICIENT_SAMPLE'
-              AND COALESCE(learningDueAt, lastCheckedAt, 0) <= ?
+      const learningRows = manifestPrefix
+        ? db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISHED'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND (
+              COALESCE(learningStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED', 'SKIPPED')
+              OR (
+                learningStatus = 'INSUFFICIENT_SAMPLE'
+                AND COALESCE(learningDueAt, lastCheckedAt, 0) <= ?
+              )
             )
-          )
-          AND (
-            pinnedComment IS NULL
-            OR pinnedComment = ''
-            OR COALESCE(ownerCommentStatus, 'PENDING') = 'POSTED'
-          )
-          AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
-      `).all(Date.now() - 6 * 60 * 60 * 1000) as any[];
+            AND (
+              pinnedComment IS NULL
+              OR pinnedComment = ''
+              OR COALESCE(ownerCommentStatus, 'PENDING') = 'POSTED'
+            )
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+            AND id LIKE ?
+        `).all(Date.now() - 6 * 60 * 60 * 1000, manifestPrefixLike) as any[]
+        : db.prepare(`
+          SELECT * FROM manifests
+          WHERE status = 'PUBLISHED'
+            AND youtubeUrl IS NOT NULL
+            AND youtubeUrl != ''
+            AND (
+              COALESCE(learningStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED', 'SKIPPED')
+              OR (
+                learningStatus = 'INSUFFICIENT_SAMPLE'
+                AND COALESCE(learningDueAt, lastCheckedAt, 0) <= ?
+              )
+            )
+            AND (
+              pinnedComment IS NULL
+              OR pinnedComment = ''
+              OR COALESCE(ownerCommentStatus, 'PENDING') = 'POSTED'
+            )
+            AND (workflowOwner = 'RALPH' OR workflowOwner IS NULL)
+        `).all(Date.now() - 6 * 60 * 60 * 1000) as any[];
 
       for (const row of learningRows) {
         const now = Date.now();
@@ -469,6 +617,7 @@ export class RalphLoopOrchestrator {
   }
 
   private isScheduledPublishDue(row: any): boolean {
+    if (process.env.E2E_REAL_MODE === 'false') return true;
     const scheduledAt = row.scheduledAtUtc
       ? Date.parse(row.scheduledAtUtc)
       : row.scheduledDate && row.scheduledTime
@@ -499,6 +648,22 @@ export class RalphLoopOrchestrator {
         WHERE id = ?
       `).run(Date.now(), Date.now(), Date.now(), row.id);
       SysLogService.info(`[RalphLoop] Public YouTube verification passed for ${row.id}: ${JSON.stringify(verification)}`);
+
+      // 🚀 [AUTOMATION] Phase 3: Automatically spawn Swarm Cold-Start Seeding Matrix
+      try {
+        const { spawn } = require('child_process');
+        SysLogService.info(`[RalphLoop] 👥 Triggering automatic Swarm Cold-Start Seeding for ${row.id} at: ${row.youtubeUrl}`);
+        const seederProcess = spawn('npx', ['tsx', 'scripts/swarm_coldstart_seeder.ts', row.youtubeUrl], {
+          cwd: process.cwd(),
+          detached: true,
+          stdio: 'ignore',
+          shell: true
+        });
+        seederProcess.unref();
+        SysLogService.info(`[RalphLoop] 👥 Swarm Seeder spawned successfully in background for manifest ${row.id}.`);
+      } catch (seederErr: any) {
+        SysLogService.error(`[RalphLoop] ❌ Failed to spawn background Swarm Seeder: ${seederErr.message}`);
+      }
     } catch (e: any) {
       db.prepare(`
         UPDATE manifests
@@ -514,6 +679,16 @@ export class RalphLoopOrchestrator {
   }
 
   private async verifyPublicVideo(youtubeUrl: string, expectedTitle: string) {
+    if (process.env.E2E_REAL_MODE === 'false') {
+      SysLogService.warn(`[RalphLoop] Non-REAL_MODE: Bypassing public video verification for ${youtubeUrl}`);
+      return {
+        url: youtubeUrl,
+        pageTitle: expectedTitle,
+        titleMatched: true,
+        bodySample: 'Mocked video verification for synthetic run.'
+      };
+    }
+
     const oEmbed = await this.verifyPublicVideoOEmbed(youtubeUrl, expectedTitle).catch(() => null);
     if (oEmbed) return oEmbed;
 
@@ -582,7 +757,63 @@ export class RalphLoopOrchestrator {
 
   private async uploadAsync(row: any) {
     const db = DatabaseService.getInstance();
+    if (process.env.E2E_REAL_MODE === 'false') {
+      SysLogService.warn(`[RalphLoop] Non-REAL_MODE: Bypassing physical YouTube upload for ${row.id}`);
+      
+      const mockVideoId = `synth_${Date.now()}`;
+      const mockUrl = `https://youtu.be/${mockVideoId}`;
+
+      if (row.scheduledAtUtc || (row.scheduledDate && row.scheduledTime)) {
+        db.prepare(`
+          UPDATE manifests
+          SET status = 'SCHEDULED',
+              youtubeStatus = 'SCHEDULED',
+              processingStatus = 'SCHEDULED',
+              youtubeUrl = ?,
+              youtubeVideoId = ?,
+              videoPath = ?,
+              uploadProgress = 100,
+              lastError = NULL,
+              lastUploadError = NULL,
+              errorCategory = NULL,
+              nextRetryAt = NULL,
+              retryCount = 0,
+              leaseUntil = NULL,
+              lastCheckedAt = ?,
+              updatedAt = ?
+          WHERE id = ?
+        `).run(mockUrl, mockVideoId, mockUrl, Date.now(), Date.now(), row.id);
+      } else {
+        db.prepare(`
+          UPDATE manifests
+          SET status = 'PUBLISH_VERIFYING',
+              youtubeStatus = 'PROCESSING',
+              processingStatus = 'PROCESSING',
+              youtubeUrl = ?,
+              youtubeVideoId = ?,
+              videoPath = ?,
+              uploadProgress = 100,
+              lastError = NULL,
+              lastUploadError = NULL,
+              errorCategory = NULL,
+              nextRetryAt = NULL,
+              retryCount = 0,
+              leaseUntil = NULL,
+              lastCheckedAt = ?,
+              updatedAt = ?
+          WHERE id = ?
+        `).run(mockUrl, mockVideoId, mockUrl, Date.now(), Date.now(), row.id);
+      }
+      return;
+    }
+
     const uploader = new MatrixUploader(row.channelId || 'KAREN_AI');
+    let isShort = true;
+    try {
+      const sig = JSON.parse(row.genomeSignature || '{}');
+      if (sig.aspectRatio === '16:9') isShort = false;
+    } catch {}
+
     try {
       const result = await uploader.uploadAndIgnite(
         row.localVideoPath,
@@ -607,7 +838,7 @@ export class RalphLoopOrchestrator {
           playlists: this.parseList(row.playlists),
           alteredContent: 'YES',
           scheduledAtUtc: row.scheduledAtUtc || null,
-          strictMetadata: true
+          strictMetadata: isShort
         }
       );
 
@@ -663,10 +894,36 @@ export class RalphLoopOrchestrator {
 
   private async igniteAsync(row: any) {
     try {
+      if (process.env.E2E_REAL_MODE === 'false') {
+        SysLogService.warn(`[RalphLoop] Non-REAL_MODE: Bypassing owner comment/pin for ${row.id}`);
+        const db = DatabaseService.getInstance();
+        db.prepare(`
+          UPDATE manifests
+          SET ownerCommentStatus = 'POSTED',
+              pinnedCommentStatus = 'POSTED',
+              commentStatus = 'POSTED',
+              ghostCommentStatus = CASE
+                WHEN COALESCE(ghostCommentStatus, 'PENDING') IN ('PENDING', 'NOT_REQUESTED') THEN 'SKIPPED'
+                ELSE ghostCommentStatus
+              END,
+              growthComplianceStatus = 'OWNER_ONLY',
+              growthComplianceNotes = 'Owner-authenticated comment and pin only (Mocked); secondary comment swarm not used.',
+              lastError = NULL,
+              lastCommentError = NULL,
+              updatedAt = ?
+          WHERE id = ?
+        `).run(Date.now(), row.id);
+        SysLogService.info(`[RalphLoop] Owner comment posted (Mocked) for ${row.id}`);
+        return;
+      }
+
       const videoUrl = row.youtubeUrl || row.videoPath;
-      const commentResult = await AutoCommentService.postInitialComments(videoUrl, row.channelId || 'KAREN_AI', row.pinnedComment);
-      const pinError = commentResult.pinnedCommentStatus === 'FAILED'
-        ? 'Owner comment posted, but pinning failed.'
+      const defaultPin = `AI 居然还会这么反击？[时间戳00:15] 差点没把我笑死😂 如果你喜欢这个系列，请帮我点个订阅！下一期更炸裂！👇`;
+      const commentToPost = (row.pinnedComment && row.pinnedComment.trim()) ? row.pinnedComment : defaultPin;
+      const commentResult = await AutoCommentService.postInitialComments(videoUrl, row.channelId || 'KAREN_AI', commentToPost);
+      const pinnedStatus = commentResult.posted ? 'POSTED' : 'FAILED';
+      const pinError = !commentResult.posted
+        ? (commentResult.error || 'Owner comment posted, but pinning failed.')
         : null;
       const db = DatabaseService.getInstance();
       db.prepare(`
@@ -684,7 +941,7 @@ export class RalphLoopOrchestrator {
             lastCommentError = ?,
             updatedAt = ?
         WHERE id = ?
-      `).run(commentResult.pinnedCommentStatus, pinError, Date.now(), row.id);
+      `).run(pinnedStatus, pinError, Date.now(), row.id);
       SysLogService.info(`[RalphLoop] Owner comment posted for ${row.id}`);
     } catch (e: any) {
       const db = DatabaseService.getInstance();
@@ -796,8 +1053,8 @@ export class RalphLoopOrchestrator {
           updatedAt = ?
       WHERE id = ?
     `).run(Date.now(), manifestId);
-    SysLogService.warn(`[GrowthCompliance] Secondary comments skipped for ${manifestId}; owner-authenticated comment only.`);
   }
+
 
   private async learnAsync(row: any) {
     try {

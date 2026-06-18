@@ -3,6 +3,7 @@ import { DatabaseService } from './databaseService';
 import { ExperimentAnalyticsService, ExperimentArmSummary } from './ExperimentAnalyticsService';
 import { ShortsMetadataContractService } from './ShortsMetadataContractService';
 import { ShortsMetadataAuditService } from './ShortsMetadataAuditService';
+import { SysLogService } from './sysLogService';
 
 export interface OperationsSnapshot {
   generatedAssets: number;
@@ -233,6 +234,14 @@ export class OperationalControlService {
         AND learningStatus = 'INSUFFICIENT_SAMPLE'
         AND COALESCE(learningDueAt, 0) <= ?
     `).run(now, now).changes;
+
+    // Trigger engagement processing
+    import('./EngagementService').then(({ EngagementService }) => {
+      const engagement = new EngagementService();
+      engagement.processEngagementQueue().catch((err: any) => {
+          SysLogService.error(`[OperationalControl] Engagement processing failed: ${err.message}`);
+      });
+    });
 
     return {
       generationRetriesAlreadyManaged: 0,

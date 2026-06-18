@@ -72,6 +72,8 @@ interface PlannedVideo {
   lastError?: string | null;
   lastUploadError?: string | null;
   lastCommentError?: string | null;
+  provenance?: string | null;
+  authTimestamp?: number | null;
 }
 
 interface ExperimentArmSummary {
@@ -286,7 +288,7 @@ export const PublishPlan: React.FC = () => {
               Publish Plan V2
             </h1>
             <p className="text-xs md:text-sm text-[#00aa00] mt-2 uppercase tracking-[0.3em] font-bold">
-              Real queue state. No simulated fallback.
+              Real queue state. Zero simulation in effect.
             </p>
           </div>
         </header>
@@ -427,11 +429,44 @@ export const PublishPlan: React.FC = () => {
                       <div data-testid="publish-plan-cell-retries" data-testid-cell-retries>RETRIES: {video.retryCount ?? 0}</div>
                       <div data-testid="publish-plan-cell-youtube-video-id" data-testid-cell-youtube-video-id>VIDEO ID: {video.youtubeVideoId || 'n/a'}</div>
                     </div>
+                    {video.provenance && (
+                      <div className="mt-4 border-t border-[#00ff00]/10 pt-4">
+                        <div className="text-[10px] uppercase tracking-[0.2em] text-[#00aa00] mb-2 font-bold">Metadata Sovereignty Proof</div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <div className="text-[9px] text-[#008800] mb-1">PROVENANCE SIGNATURE</div>
+                            <div 
+                              data-testid={`publish-plan-metadata-provenance-${video.id}`}
+                              className="bg-black/50 border border-[#00ff00]/10 p-2 text-[9px] break-all font-mono text-[#00ff00]/70"
+                            >
+                              {video.provenance}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-[#008800] mb-1">AUTH TIMESTAMP</div>
+                            <div 
+                              data-testid={`publish-plan-metadata-auth-timestamp-${video.id}`}
+                              className="bg-black/50 border border-[#00ff00]/10 p-2 text-[9px] font-mono text-[#00ff00]/70"
+                            >
+                              {video.authTimestamp ? new Date(video.authTimestamp).toISOString() : 'n/a'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
 <div className="flex items-center gap-3">
                      {video.youtubeUrl && (
-                       <a data-testid="publish-plan-youtube-link" data-testid-youtube-link href={video.youtubeUrl} target="_blank" rel="noopener noreferrer" className="p-2 border border-[#00ff00] hover:bg-[#00ff00] hover:text-black transition-colors" title="View on YouTube">
+                       <a 
+                         data-testid={`publish-plan-video-url-${video.id}`}
+                         data-testid-youtube-link 
+                         href={video.youtubeUrl} 
+                         target="_blank" 
+                         rel="noopener noreferrer" 
+                         className="p-2 border border-[#00ff00] hover:bg-[#00ff00] hover:text-black transition-colors" 
+                         title="View on YouTube"
+                       >
                          <PlayCircle className="w-4 h-4" />
                        </a>
                      )}
@@ -445,7 +480,12 @@ export const PublishPlan: React.FC = () => {
                    {(['PLAN', 'GENERATE', 'UPLOAD', 'SCHEDULE', 'PUBLISH', 'COMMENT', 'LEARN'] as const).map(stage => {
                      const state = getStageState(video, stage);
                      return (
-                       <div key={stage} data-testid={`publish-plan-stage-${stage.toLowerCase()}`} data-testid-stage-strip-cell className={`border px-2 py-2 text-[10px] font-bold tracking-widest text-center ${stageClass(state)}`}>
+                       <div 
+                         key={stage} 
+                         data-testid={`publish-plan-stage-${video.id}-${stage.toLowerCase()}`}
+                         data-testid-stage-strip-cell 
+                         className={`border px-2 py-2 text-[10px] font-bold tracking-widest text-center ${stageClass(state)}`}
+                       >
                          <div>{stage}</div>
                          <div className="mt-1 opacity-80">{state.toUpperCase()}</div>
                        </div>

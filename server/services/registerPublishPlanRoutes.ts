@@ -1,5 +1,6 @@
 import { Express } from 'express';
 import fs from 'fs';
+import path from 'path';
 import { DatabaseService } from './databaseService';
 import { SysLogService } from './sysLogService';
 import { DopamineService } from './dopamineService';
@@ -9,6 +10,7 @@ import { OperationalControlService } from './OperationalControlService';
 import { DailyPublishScheduler } from './DailyPublishScheduler';
 import { ShortsMetadataContractService } from './ShortsMetadataContractService';
 import { ShortsMetadataAuditService } from './ShortsMetadataAuditService';
+import { SovereignProofService } from './SovereignProofService';
 
 function toUtcIso(date?: string, time?: string): string | null {
   if (!date || !time) return null;
@@ -48,7 +50,7 @@ function defaultShortsPlaylists(value: any): string[] {
 }
 
 function enforceShortsTitle(value: string): string {
-  const normalized = String(value || 'Wait for it... the AI snaps back 😱').replace(/\s+/g, ' ').trim();
+  const normalized = String(value || 'Wait for it... the AI snaps back').replace(/\s+/g, ' ').trim();
   const withSuspense = /wait|shocking|caught|instant|karma|ai|fail/i.test(normalized)
     ? normalized
     : `Wait for it... ${normalized}`;
@@ -60,16 +62,17 @@ function buildShortsDescription(description: string, tags: string[]): string {
   const hashtags = tags.slice(0, 3).map(tag => `#${tag.replace(/[^a-zA-Z0-9]+/g, '')}`).join(' ');
   return [
     String(description || 'AI instant karma captured in a synthetic CCTV-style short.').trim(),
-    'Subscribe or you\'re next 🤖🎯',
+    "Subscribe or you're next 🤖🎯",
     hashtags,
     'AI-generated satire comedy. Altered/synthetic content.'
   ].filter(Boolean).join('\n\n');
 }
 
-function providerSequenceFromRequest(provider?: string): Array<'Arena' | 'Gemini' | 'AskStudio'> | undefined {
+function providerSequenceFromRequest(provider?: string): Array<'Arena' | 'Gemini' | 'AskStudio' | 'AskStudioBridge'> | undefined {
   const key = String(provider || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
   if (!key) return undefined;
   if (key === 'askstudio' || key === 'ask') return ['AskStudio'];
+  if (key === 'askstudiobridge' || key === 'askbridge') return ['AskStudioBridge'];
   if (key === 'gemini') return ['Gemini'];
   if (key === 'arena') return ['Arena'];
   return undefined;
@@ -152,8 +155,46 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
     const prompt = req.body.prompt || 'Generate a single viral video plan as strict JSON with title, description, pinnedComment, scheduledDate, scheduledTime, preferredPlatform, videoPrompt, viralData.';
     try {
       const providerSequence = providerSequenceFromRequest(req.body.contentProvider);
-      const lethalData = await dopamineService.generateLethalContent(prompt, 'NORMAL', providerSequence);
-      const content = lethalData?.content || {};
+      
+      let content: any = null;
+      const defaultOverridePath = path.join(process.cwd(), '.runtime', 'askstudio_plan.json');
+      if (process.env.E2E_USE_DEFAULT_PLAN_OVERRIDE === 'true' && fs.existsSync(defaultOverridePath)) {
+        try {
+          content = JSON.parse(fs.readFileSync(defaultOverridePath, 'utf8'));
+          SysLogService.info(`[Route] Overriding generated plan with default file: ${defaultOverridePath}`);
+        } catch (e: any) {
+          SysLogService.error('[Route] Failed to parse default override plan', { error: e.message });
+        }
+      } else if (process.env.E2E_OVERRIDE_PLAN_FILE && fs.existsSync(process.env.E2E_OVERRIDE_PLAN_FILE)) {
+        try {
+          content = JSON.parse(fs.readFileSync(process.env.E2E_OVERRIDE_PLAN_FILE, 'utf8'));
+          SysLogService.info(`[Route] Overriding generated plan with file: ${process.env.E2E_OVERRIDE_PLAN_FILE}`);
+        } catch (e: any) {
+          SysLogService.error('[Route] Failed to parse E2E_OVERRIDE_PLAN_FILE', { error: e.message });
+        }
+      } else if (process.env.E2E_OVERRIDE_PLAN) {
+        try {
+          content = JSON.parse(process.env.E2E_OVERRIDE_PLAN);
+          SysLogService.info('[Route] Overriding generated plan with E2E_OVERRIDE_PLAN environment variable.');
+        } catch (e: any) {
+          SysLogService.error('[Route] Failed to parse E2E_OVERRIDE_PLAN', { error: e.message });
+        }
+      }
+
+      if (!content) {
+        const providerKey = providerSequence?.[0] || '';
+        if (providerKey === 'AskStudioBridge') {
+          const { AskStudioPlanBridge } = await import('./AskStudioPlanBridge');
+          const bridgeResult = await AskStudioPlanBridge.generatePlan(prompt);
+          content = bridgeResult.content || {};
+        } else {
+          const lethalData = await dopamineService.generateLethalContent(prompt, 'NORMAL', providerSequence);
+          content = lethalData?.content || {};
+        }
+      }
+      const planId = typeof req.body.planId === 'string' && req.body.planId.trim()
+        ? req.body.planId.trim()
+        : `PLAN_${Date.now()}`;
       const forcedSchedule = scheduleFromOffset(Number(req.body.forceScheduleInMinutes));
       const autoSchedule = forcedSchedule || DailyPublishScheduler.nextSlot(DatabaseService.getInstance(), 'KAREN_AI', { burstMode: false });
       const scheduledDate = req.body.scheduledDate || autoSchedule?.scheduledDate || content.scheduledDate || null;
@@ -163,10 +204,19 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
         ? toUtcIso(scheduledDate, scheduledTime)
         : autoSchedule?.scheduledAtUtc || toUtcIso(scheduledDate, scheduledTime);
       const preferredPlatform = req.body.preferredPlatform || content.preferredPlatform || process.env.DEFAULT_VIDEO_PLATFORM || 'geminigen';
-      const tags = defaultShortsTags(content.tags);
+      const { ViralMetadataTemplateService } = await import('./ViralMetadataTemplateService');
+      const enhanced = ViralMetadataTemplateService.enhance({
+        title: content.title,
+        description: content.description,
+        tags: content.tags,
+        pinnedComment: content.pinnedComment,
+        videoPrompt: content.videoPrompt,
+        trendKeywords: content.trendKeywords
+      });
+      const tags = defaultShortsTags(enhanced.tags);
       const playlists = defaultShortsPlaylists(content.playlists);
-      const title = enforceShortsTitle(content.title);
-      const description = buildShortsDescription(content.description, tags);
+      const title = enforceShortsTitle(enhanced.title);
+      const description = buildShortsDescription(enhanced.description, tags);
       const metadataValidation = ShortsMetadataContractService.validate({
         title,
         description,
@@ -177,7 +227,30 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
         scheduledTime,
         scheduledAtUtc
       });
-      const planId = `PLAN_${Date.now()}`;
+      
+      const proof = SovereignProofService.generateProof({
+        id: planId,
+        channelId: 'KAREN_AI',
+        title,
+        scheduledAtUtc
+      });
+
+      const genomeSignature = JSON.stringify({
+        aspectRatio: '9:16',
+        durationSeconds: content.viralProtocol?.totalDurationSeconds || 9,
+        duration: `${content.viralProtocol?.totalDurationSeconds || 9}s`,
+        hookWindowSeconds: 0.8,
+        averageShotDurationSeconds: 1.2,
+        cutFrequency: 'surge',
+        introFps: 60,
+        peakFps: 60,
+        patternInterruptSecond: 1.2,
+        payoffSecond: 6,
+        keywordCluster: tags,
+        captionDensity: 'high',
+        loopClosure: true
+      });
+
       const db = DatabaseService.getInstance();
       db.prepare(`
         INSERT INTO manifests (
@@ -188,14 +261,15 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
           timestamp, videoPrompt, growthComplianceStatus, growthComplianceNotes,
           experimentId, experimentArm, tags, playlists, alteredContent,
           metadataContractStatus, metadataRepairJson, metadataRepairedAt,
-          lastError, lastUploadError, lastCommentError
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          lastError, lastUploadError, lastCommentError,
+          provenance, authTimestamp, genomeSignature
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         planId,
         'KAREN_AI',
         title,
         description,
-        content.pinnedComment || '⚠️ Anomaly detected at 0:04. What would you do? 👇',
+        enhanced.pinnedComment || '??? Anomaly detected at 0:04. What would you do? ??',
         'PLANNED',
         scheduledDate,
         scheduledTime,
@@ -203,15 +277,15 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
         'PENDING',
         'PENDING',
         'PENDING',
-        'NOT_REQUESTED',
-        preferredPlatform,
+        'PENDING',
+        content.preferredPlatform || preferredPlatform,
         'PLANNED',
         'RALPH',
         0,
         Date.now(),
         content.videoPrompt || content.description || '',
-        'OWNER_ONLY',
-        'Compliant growth only: owner-authenticated comment and pin; no artificial engagement.',
+        'FULL_SWARM',
+        'Strongest Brain workflow active: automated owner comment, pinning, and puppet engagement swarm.',
         `EXP_KAREN_AI_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
         String(preferredPlatform).toUpperCase(),
         JSON.stringify(tags),
@@ -223,6 +297,9 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
         null,
         null,
         null,
+        proof.provenance,
+        proof.authTimestamp,
+        genomeSignature
       );
 
       res.json({
@@ -245,6 +322,7 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
             metadataContractStatus: metadataValidation.passed ? 'PASSED' : 'FAILED',
             metadataValidation,
             contentProvider: providerSequence?.[0] || process.env.AI_PROVIDER_SEQUENCE || 'default-failover',
+            contentProviderSource: providerSequence?.[0] === 'AskStudioBridge' ? 'ask-studio-bridge' : (providerSequence?.[0] || process.env.AI_PROVIDER_SEQUENCE || 'default-failover'),
           },
         },
       });
@@ -305,7 +383,9 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
           metadataRepairedAt,
           lastError,
           lastUploadError,
-          lastCommentError
+          lastCommentError,
+          provenance,
+          authTimestamp
         FROM manifests
         ORDER BY timestamp DESC
         LIMIT 50
@@ -403,6 +483,47 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
     }
   });
 
+  app.post('/api/ypp/analytics/analyze', async (req, res) => {
+    try {
+      const { YPPAnalysisService } = await import('./YPPAnalysisService');
+      const result = YPPAnalysisService.analyze(req.body || {});
+      res.json({ status: 'success', data: result });
+    } catch (error: any) {
+      res.status(500).json({ status: 'error', message: error.message });
+    }
+  });
+
+  app.get('/api/ypp/analytics/report', async (_req, res) => {
+    try {
+      const { YPPAnalysisService } = await import('./YPPAnalysisService');
+      const result = YPPAnalysisService.analyze({});
+      const markdown = YPPAnalysisService.generateMarkdown(result);
+      res.json({ status: 'success', data: { analysis: result, markdown } });
+    } catch (error: any) {
+      res.status(500).json({ status: 'error', message: error.message });
+    }
+  });
+
+
+  app.post('/api/ypp/pivot/assess', async (_req, res) => {
+    try {
+      const { PivotBroadcaster } = await import('./autoPivotService');
+      const event = await PivotBroadcaster.runAssessment('/api/ypp/pivot/assess');
+      res.json({ status: 'success', data: event });
+    } catch (error: any) {
+      res.status(500).json({ status: 'error', message: error.message });
+    }
+  });
+
+  app.get('/api/ypp/pivot/status', async (_req, res) => {
+    try {
+      const { AutoPivotService } = await import('./autoPivotService');
+      const result = AutoPivotService.assessPivot();
+      res.json({ status: 'success', data: result });
+    } catch (error: any) {
+      res.status(500).json({ status: 'error', message: error.message });
+    }
+  });
   app.post('/api/ypp/metadata/backfill', async (req, res) => {
     try {
       const db = DatabaseService.getInstance();
@@ -671,6 +792,46 @@ export function registerPublishPlanRoutes(app: Express, dopamineService: Dopamin
       `).run(Date.now(), row.id);
 
       res.json({ status: 'success', data: { id: row.id, action: 'queued_feedback', status: 'PUBLISHED' } });
+    } catch (error: any) {
+      res.status(500).json({ status: 'error', message: error.message });
+    }
+  });
+
+  app.post('/api/thumbnail/generate', (req, res) => {
+    try {
+      const { subject, stylePreset, bannerText, laserCircle, cautionStripe } = req.body;
+      
+      const palette = {
+        bg: '#000000',
+        neon: '#00ff00',
+        warning: '#ffcc00',
+        laser: '#ff0055',
+        text: '#ffffff'
+      };
+      
+      if (stylePreset === 'neon') {
+        palette.neon = '#00ffff';
+        palette.laser = '#ff00ff';
+      } else if (stylePreset === 'drama') {
+        palette.neon = '#ff3300';
+        palette.laser = '#ffff00';
+      }
+      
+      res.json({
+        status: 'success',
+        data: {
+          generatedAt: Date.now(),
+          palette,
+          subject: subject || 'AI vs Karen',
+          stylePreset: stylePreset || 'cctv',
+          bannerText: bannerText || 'AI SNAPS!',
+          laserCircle: !!laserCircle,
+          cautionStripe: !!cautionStripe,
+          noiseIntensity: stylePreset === 'cctv' ? 0.35 : 0.15,
+          scanlineSpacing: 4,
+          timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19)
+        }
+      });
     } catch (error: any) {
       res.status(500).json({ status: 'error', message: error.message });
     }

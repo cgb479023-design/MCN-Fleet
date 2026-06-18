@@ -5,6 +5,9 @@ import { BaseVideoGenerator } from './BaseVideoGenerator';
 import { SysLogService } from '../../services/sysLogService';
 import { VideoPromptSanitizer } from '../../services/VideoPromptSanitizer';
 
+import { DflLearningService } from '../../services/dflLearningService';
+import { AutoPivotService } from '../../services/autoPivotService';
+
 type CandidateSource = 'dom' | 'download' | 'history' | 'network' | 'blob';
 type GeminiGenOptions = {
     aspectRatio?: string;
@@ -23,7 +26,16 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
     }
 
     public async generate(manifestId: string, prompt: string, options?: any): Promise<string> {
-        const sanitizedPrompt = VideoPromptSanitizer.sanitize(prompt, `geminigen:${this.logicalChannelId}`);
+        // Enforce latest DFL strategy weights and pivot overrides
+        const dflContext = DflLearningService.getStrategyContext();
+        const pivotRec = AutoPivotService.assessPivot();
+        const enrichedPrompt = [
+            prompt,
+            dflContext,
+            pivotRec.shouldPivot ? pivotRec.promptOverride : ''
+        ].filter(Boolean).join('\n');
+
+        const sanitizedPrompt = VideoPromptSanitizer.sanitize(enrichedPrompt, `geminigen:${this.logicalChannelId}`);
         SysLogService.info(`[GeminiGen] Starting strict-real web generation for ${manifestId}`);
 
         await this.init();
@@ -43,10 +55,16 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
             }
 
             const generationOptions = this.normalizeOptions(options);
+            SysLogService.info(`[GeminiGen] Selecting model: ${generationOptions.model}`);
             await this.selectModel(generationOptions.model || 'veo-3-fast');
+            await this.page.keyboard.press('Escape').catch(() => undefined);
+            SysLogService.info(`[GeminiGen] Configuring aspect ratio: ${generationOptions.aspectRatio}`);
             await this.configureAspectRatio(generationOptions.aspectRatio || '9:16');
+            await this.page.keyboard.press('Escape').catch(() => undefined);
+            SysLogService.info('[GeminiGen] Entering prompt.');
             await this.inputPrompt(this.buildGeminiGenShortsPrompt(sanitizedPrompt, generationOptions));
             const networkCapture = this.captureVideoNetworkResponse(this.page, this.resolveTimeout('E2E_GEMINIGEN_INTERCEPT_TIMEOUT_MS', 420000));
+            SysLogService.info('[GeminiGen] Triggering generation.');
             await this.triggerGeneration();
 
             const buffer = await this.resolveGeneratedVideoBuffer(manifestId, networkCapture);
@@ -70,6 +88,18 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
         await this.dismissBlockingOverlays();
         await this.openCreatorSurface();
         await this.waitForSettledPage(800);
+
+        let hasPromptInput = await this.page.evaluate(() => {
+            return Boolean(document.querySelector('textarea, [contenteditable="true"], input[type="text"]'));
+        }).catch(() => false);
+
+        if (!hasPromptInput) {
+            SysLogService.warn('[GeminiGen] Input not found after init; attempting page reload.');
+            await this.page.reload({ waitUntil: 'networkidle' });
+            await this.waitForSettledPage(1500);
+            await this.dismissBlockingOverlays();
+            await this.openCreatorSurface();
+        }
 
         const state = await this.page.evaluate(`(() => {
             const body = document.body?.innerText || '';
@@ -319,21 +349,30 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
         await this.openCreatorSurface();
 
         const selectors = [
+            'textarea[placeholder*="Describe the video" i]',
             'textarea[placeholder*="prompt" i]',
             'textarea[placeholder*="describe" i]',
             'textarea[placeholder*="enter" i]',
             'textarea',
             '[contenteditable="true"]',
             'input[type="text"][placeholder*="prompt" i]',
+            'input[type="text"]',
+            'div[contenteditable="true"]',
         ];
+
+        // Ensure page is ready
+        await this.page.waitForTimeout(2000);
+        await this.page.waitForSelector('textarea, div[contenteditable="true"], input', { timeout: 15000 }).catch(() => {
+            SysLogService.warn('[GeminiGen] No standard input candidates appeared after 15s.');
+        });
 
         for (const selector of selectors) {
             const locator = this.page.locator(selector).first();
             try {
-                if (!(await locator.isVisible({ timeout: 3000 }))) continue;
-                await locator.click();
-                await locator.fill('');
-                await locator.type(prompt, { delay: 12 });
+                if (!(await locator.isVisible({ timeout: 5000 }))) continue;
+                await locator.click({ timeout: 5000 });
+                await locator.fill('', { timeout: 5000 });
+                await locator.type(prompt, { delay: 15, timeout: 30000 });
                 SysLogService.info(`[GeminiGen] Prompt entered via ${selector}`);
                 return;
             } catch {
@@ -341,7 +380,36 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
             }
         }
 
-        throw new Error('[GeminiGen] No editable prompt field accepted input.');
+        if (await this.typePromptViaComposer(prompt)) {
+            SysLogService.info('[GeminiGen] Prompt entered via visible composer fallback.');
+            return;
+        }
+
+        const bodyExcerpt = await this.page.evaluate(() => document.body.innerText.slice(0, 1000)).catch(() => 'N/A');
+        throw new Error(`[GeminiGen] No editable prompt field accepted input. Body: ${bodyExcerpt}`);
+    }
+
+    private async typePromptViaComposer(prompt: string): Promise<boolean> {
+        if (!this.page) return false;
+
+        const clicked = await this.tryClick([
+            this.page.getByText(/Describe the video you want to generate/i).first(),
+            this.page.locator('[placeholder*="Describe the video" i]').first(),
+            this.page.locator('[class*="prompt" i], [class*="composer" i], [class*="input" i]').filter({ hasText: /Describe the video/i }).first()
+        ]);
+        if (!clicked) return false;
+
+        await this.page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A').catch(() => undefined);
+        await this.page.keyboard.insertText(prompt);
+        await this.page.waitForTimeout(500);
+
+        return this.page.evaluate((expectedPrefix) => {
+            const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | HTMLElement | null;
+            const activeText = String((active as HTMLInputElement | HTMLTextAreaElement | null)?.value || active?.textContent || '');
+            if (activeText.includes(expectedPrefix)) return true;
+            const body = document.body?.innerText || '';
+            return body.includes(expectedPrefix);
+        }, prompt.slice(0, 40)).then(Boolean).catch(() => false);
     }
 
     private async openCreatorSurface(): Promise<void> {
@@ -353,11 +421,11 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
             if (hasPromptInput) return;
 
             const clicked = await this.tryClick([
-                this.page.getByRole('link', { name: /Studio|Create|Start Creating|Create Your First Content|Veo/i }).first(),
-                this.page.getByRole('button', { name: /Studio|Create|Start Creating|Create Your First Content|Veo|First Frame/i }).first(),
-                this.page.getByText(/Start Creating|Create Your First Content|Studio|Veo/i).first()
+                this.page.getByRole('link', { name: /Studio|Create|Start Creating|Create Your First Content|Veo|Generate|New Video/i }).first(),
+                this.page.getByRole('button', { name: /Studio|Create|Start Creating|Create Your First Content|Veo|First Frame|Generate|New Video/i }).first(),
+                this.page.getByText(/Start Creating|Create Your First Content|Studio|Veo|Generate|New Video/i).first()
             ]) || await this.page.evaluate(`(() => {
-                const pattern = /start creating|create your first content|studio|veo|first frame/i;
+                const pattern = /start creating|create your first content|studio|veo|first frame|generate|new video/i;
                 const candidates = Array.from(document.querySelectorAll('a, button, [role="button"], [role="link"], div, span'))
                     .filter((element) => {
                         const text = String(element.textContent || element.getAttribute('aria-label') || '').trim();
@@ -561,8 +629,9 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
                 return buffer.length > 100000 ? buffer : null;
             }
 
-            const response = await this.page.request.get(url);
-            if (!response.ok()) return null;
+            const timeoutMs = this.resolveTimeout('E2E_GEMINIGEN_FETCH_TIMEOUT_MS', 45000);
+            const response = await this.page.request.get(url, { timeout: timeoutMs }).catch(() => null);
+            if (!response || !response.ok()) return null;
             const buffer = await response.body();
             SysLogService.info(`[GeminiGen] Video resolved from ${source} candidate (${(buffer.length / 1024 / 1024).toFixed(2)} MB).`);
             return buffer.length > 100000 ? buffer : null;
@@ -628,7 +697,7 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
         for (const locator of locators) {
             try {
                 if (!(await locator.isVisible({ timeout: 1000 }))) continue;
-                await locator.click();
+                await locator.click({ timeout: 2500 });
                 return true;
             } catch {
                 // try next locator
@@ -646,9 +715,45 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
 
     private async dismissBlockingOverlays(): Promise<void> {
         if (!this.page) return;
+
+        // Dismiss toasts/notifications
+        await this.page.evaluate(() => {
+            const selectors = ['.toast', '[role="status"]', '.notification', '[id*="toast" i]', '[class*="toast" i]', '.modal-close', '[class*="close-button" i]'];
+            selectors.forEach(s => {
+                document.querySelectorAll(s).forEach(el => {
+                    (el as HTMLElement).style.display = 'none';
+                });
+            });
+        }).catch(() => undefined);
+
         for (let attempt = 0; attempt < 6; attempt += 1) {
+            // [V8.0 Self-Healing] Handle new promotional overlays (e.g., Grok Max combo)
+            const promoClosed = await this.page.evaluate(() => {
+                // Look for the specific 'X' button in modals that blocks the screen
+                const closeCandidates = Array.from(document.querySelectorAll('button'))
+                    .filter(b => {
+                        const style = window.getComputedStyle(b);
+                        const rect = b.getBoundingClientRect();
+                        const isSmallSquare = rect.width > 10 && rect.width < 50 && rect.height > 10 && rect.height < 50;
+                        const hasXIcon = b.querySelector('svg') || /x/i.test(b.innerText || b.textContent || '');
+                        const isPositionedTopRight = rect.top < 200 && rect.right > window.innerWidth - 400;
+                        return isSmallSquare && hasXIcon && isPositionedTopRight && style.display !== 'none' && style.visibility !== 'hidden';
+                    });
+                
+                if (closeCandidates.length > 0) {
+                    (closeCandidates[0] as HTMLElement).click();
+                    return true;
+                }
+                return false;
+            }).catch(() => false);
+
+            if (promoClosed) {
+                SysLogService.info('[GeminiGen] Promotional overlay closed via pattern-matched button.');
+                await this.page.waitForTimeout(1000);
+            }
+
             const domClicked = await this.page.evaluate(`(() => {
-                const pattern = /^(OK|Don't show again|Close|Dismiss|Not now|Skip)$/i;
+                const pattern = /^(OK|Don't show again|Close|Dismiss|Not now|Skip|Got it)$/i;
                 const elements = Array.from(document.querySelectorAll('button, [role="button"], [aria-label]'));
                 for (const element of elements) {
                     const label = String(element.innerText || element.textContent || element.getAttribute('aria-label') || '').trim();
@@ -665,10 +770,11 @@ export class GeminiGenAdapter extends BaseVideoGenerator {
             }
 
             const candidates = [
+                this.page.locator('button.rounded-md.p-1\\.5.-my-1').first(), // Specific Grok promo close button
                 this.page.getByRole('button', { name: /^OK$/i }).last(),
                 this.page.locator('button').filter({ hasText: /^OK$/i }).last(),
-                this.page.getByRole('button', { name: /Don.?t show again|Close|Dismiss|Not now|Skip/i }).last(),
-                this.page.locator('button').filter({ hasText: /Don.?t show again|Close|Dismiss|Not now|Skip/i }).last(),
+                this.page.getByRole('button', { name: /Don.?t show again|Close|Dismiss|Not now|Skip|Got it/i }).last(),
+                this.page.locator('button').filter({ hasText: /Don.?t show again|Close|Dismiss|Not now|Skip|Got it/i }).last(),
                 this.page.locator('[aria-label*="close" i]').last()
             ];
 

@@ -26,12 +26,66 @@ export abstract class BaseVideoGenerator {
         const fleetPlatformDir = path.join(process.cwd(), '.playwright-fleet', `profile_${this.profileId}`);
         const genDir = path.join(process.cwd(), '.playwright-generators', `profile_${this.profileId}`);
 
-        if (fs.existsSync(fleetDir)) {
+        const isChromiumProfile = (dir: string): boolean => {
+            try {
+                const localState = path.join(dir, 'Local State');
+                const defaultDir = path.join(dir, 'Default');
+                if (!fs.existsSync(localState) || !fs.existsSync(defaultDir)) return false;
+                const chromiumMarkers = [
+                    path.join(defaultDir, 'Preferences'),
+                    path.join(defaultDir, 'Network', 'Cookies'),
+                    path.join(defaultDir, 'Login Data'),
+                    path.join(dir, 'Last Version')
+                ].some((name) => fs.existsSync(name));
+                if (chromiumMarkers) return true;
+                const firefoxMarkers = ['cookies.sqlite', 'places.sqlite', 'prefs.js', 'xulstore.json'].some((name) => fs.existsSync(path.join(dir, name)));
+                return !firefoxMarkers;
+            } catch {
+                return false;
+            }
+        };
+
+        if (fs.existsSync(fleetDir) && isChromiumProfile(fleetDir)) {
             this.userDataDir = fleetDir;
         } else if (fs.existsSync(fleetPlatformDir)) {
             this.userDataDir = fleetPlatformDir;
-        } else {
+        } else if (fs.existsSync(genDir)) {
             this.userDataDir = genDir;
+        } else {
+            this.userDataDir = fleetPlatformDir;
+        }
+    }
+
+    private deepCleanupLockedFiles(dir: string) {
+        if (!fs.existsSync(dir)) return;
+        const skipNames = new Set([
+            'LOCK',
+            'SingletonCookie',
+            'SingletonLock',
+            'SingletonSocket',
+            'parent.lock',
+            'lock',
+            '.parentlock'
+        ]);
+
+        try {
+            const items = fs.readdirSync(dir);
+            for (const item of items) {
+                const fullPath = path.join(dir, item);
+                if (skipNames.has(item)) {
+                    try {
+                        if (fs.statSync(fullPath).isDirectory()) {
+                            fs.rmSync(fullPath, { recursive: true, force: true });
+                        } else {
+                            fs.unlinkSync(fullPath);
+                        }
+                    } catch {
+                    }
+                } else if (fs.statSync(fullPath).isDirectory()) {
+                    this.deepCleanupLockedFiles(fullPath);
+                }
+            }
+        } catch {
         }
     }
 
@@ -42,10 +96,12 @@ export abstract class BaseVideoGenerator {
         if (this.context && this.page) return;
 
         SysLogService.info(`[${this.platformName}] Initializing Generation Engine for profile: ${this.profileId}`);
+        SysLogService.info(`[${this.platformName}] Using generator profile dir: ${this.userDataDir}`);
 
         if (!fs.existsSync(this.userDataDir)) {
             fs.mkdirSync(this.userDataDir, { recursive: true });
         }
+        this.deepCleanupLockedFiles(this.userDataDir);
         this.assertProfileNotInUse();
 
         const fingerprint = StealthProfile.generate(this.profileId);
@@ -63,9 +119,7 @@ export abstract class BaseVideoGenerator {
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
                 '--mute-audio',
-                '--window-size=1920,1080',
-                '--disable-gpu',
-                '--disable-software-rasterizer'
+                '--window-size=1920,1080'
             ]
         };
 
@@ -79,18 +133,20 @@ export abstract class BaseVideoGenerator {
     }
 
     protected resolveExecutablePath(): string | undefined {
-        if (process.env.GENERATOR_BROWSER === 'chromium' || process.env.E2E_GENERATOR_USE_BUNDLED_CHROMIUM === 'true') {
+        const requested = String(process.env.GENERATOR_BROWSER || '').trim().toLowerCase();
+        if (requested === 'chromium' || process.env.E2E_GENERATOR_USE_BUNDLED_CHROMIUM === 'true') {
             return undefined;
         }
+        const chromePath = 'H:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
         const edgePath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+        if (requested === 'chrome') return fs.existsSync(chromePath) ? chromePath : undefined;
+        if (requested === 'edge') return fs.existsSync(edgePath) ? edgePath : undefined;
+        if (fs.existsSync(chromePath)) return chromePath;
         return fs.existsSync(edgePath) ? edgePath : undefined;
     }
 
     private assertProfileNotInUse(): void {
         if (process.platform !== 'win32') return;
-
-        const lockFile = path.join(this.userDataDir, 'lockfile');
-        if (!fs.existsSync(lockFile)) return;
 
         const escapedProfile = this.userDataDir.replace(/'/g, "''");
         const command = [
@@ -150,7 +206,17 @@ export abstract class BaseVideoGenerator {
         launchOptions: PersistentLaunchOptions,
         fingerprint: ReturnType<typeof StealthProfile.generate>
     ): Promise<void> {
-        const context = await chromium.launchPersistentContext(this.userDataDir, launchOptions);
+        const timeoutMs = (() => {
+            const value = Number(process.env.GENERATOR_LAUNCH_TIMEOUT_MS);
+            return Number.isFinite(value) && value > 0 ? value : 90000;
+        })();
+
+        const context = await Promise.race([
+            chromium.launchPersistentContext(this.userDataDir, launchOptions),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error(
+                `[${this.platformName}] Browser launch timed out after ${timeoutMs}ms.`
+            )), timeoutMs))
+        ]);
         await context.addInitScript(StealthProfile.getInjectionScript(fingerprint));
         const page = await context.newPage();
         this.context = context;
@@ -225,9 +291,13 @@ export abstract class BaseVideoGenerator {
     public async cleanup(): Promise<void> {
         if (this.context) {
             SysLogService.info(`[${this.platformName}] Tearing down Generation Engine...`);
-            await this.context.close();
+            const context = this.context;
             this.context = null;
             this.page = null;
+            await Promise.race([
+                context.close().catch(() => undefined),
+                new Promise<void>((resolve) => setTimeout(resolve, 15000))
+            ]);
         }
     }
 

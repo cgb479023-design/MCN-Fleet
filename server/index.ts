@@ -6,14 +6,56 @@ import http from 'http';
 import { SysLogService } from './services/sysLogService';
 import { registerPublishPlanRoutes } from './services/registerPublishPlanRoutes';
 import { addGoogleOAuthRoutes } from './routes/googleOAuthRoutes';
-import { DatabaseService } from './services/databaseService';
 import { config } from './config';
 import { DopamineService } from './services/dopamineService';
 import { registerExtensionVideoRelayRoutes } from './routes/extensionVideoRelayRoutes';
-import { RalphLoopOrchestrator } from './services/RalphLoopOrchestrator';
 import { registerEvolutionWorkflowRoutes } from './routes/evolutionWorkflowRoutes';
 import { registerFleetRoutes } from './routes/fleetRoutes';
 import { createAuthMiddleware, createCorsMiddleware, createRateLimitMiddleware, isAuthorizedUpgradeRequest, loadSecurityConfig } from './middleware/security';
+import { registerHealthRoutes } from './routes/healthRoutes';
+import { registerAuthProfileRoutes } from './routes/authProfileRoutes';
+import { registerE2EVerificationRoutes } from './routes/e2eVerificationRoutes';
+
+function readBoolEnv(name: string, fallback: string = 'false'): boolean {
+  return ['1', 'true', 'yes'].includes(String(process.env[name] ?? fallback).trim().toLowerCase());
+}
+
+function verifyStrictRealEnvSeal(): void {
+  const realMode = readBoolEnv('E2E_REAL_MODE');
+  const degraded = readBoolEnv('E2E_REAL_MODE_DEGRADED');
+  if (!realMode) return;
+
+  const strictReal = !degraded;
+  const label = strictReal ? 'STRICT-REAL' : 'DEGRADED-REAL';
+  SysLogService.info(`[Server] ${label} mode detected. Verifying environment seal...`);
+
+  const fallbackFlags = [
+    ['E2E_ALLOW_SYNTHETIC_VIDEO', 'false'],
+    ['E2E_ALLOW_GHOST_UPLOAD', 'false'],
+    ['E2E_FORCE_PLAN_FALLBACK', 'false'],
+    ['E2E_ALLOW_DB_STATUS_FALLBACK', 'false'],
+    ['E2E_SKIP_YT_VERIFY', 'false'],
+    ['VITE_ENABLE_UI_FALLBACKS', 'false'],
+    ['DISABLE_AUTONOMOUS_LOOP', 'false'],
+  ];
+
+  const violations: string[] = [];
+  for (const [flag, required] of fallbackFlags) {
+    const actual = String(process.env[flag] ?? 'false').trim().toLowerCase();
+    if (actual !== required && !(flag === 'DISABLE_AUTONOMOUS_LOOP' && actual === '')) {
+      violations.push(`${flag}=${actual} (expected ${required})`);
+    }
+  }
+
+  if (violations.length > 0) {
+    SysLogService.warn(`[Server] ${label} env seal VIOLATIONS: ${violations.join('; ')}`);
+    if (strictReal) {
+      SysLogService.warn('[Server] Strict-real proof is NOT credible with these violations. Fix .env or use .env.strict-real template.');
+    }
+  } else {
+    SysLogService.info(`[Server] ${label} env seal verified. All fallback flags sealed.`);
+  }
+}
 
 // Define the startServer function
 async function startServer() {
@@ -46,26 +88,9 @@ async function startServer() {
   app.use(createCorsMiddleware(securityConfig));
   app.use(createRateLimitMiddleware(securityConfig));
   app.use(createAuthMiddleware(securityConfig));
-
-  app.get('/api/health', (_req, res) => {
-    try {
-      const db = DatabaseService.getInstance();
-      db.prepare('SELECT 1 as ok').get();
-      res.json({
-        status: 'ok',
-        service: 'mcn-fleet',
-        port: config.port,
-        uptimeSec: Math.floor(process.uptime()),
-        timestamp: new Date().toISOString(),
-      });
-    } catch (error: any) {
-      res.status(500).json({
-        status: 'error',
-        service: 'mcn-fleet',
-        message: error.message || 'Health check failed',
-      });
-    }
-  });
+  registerHealthRoutes(app);
+  registerAuthProfileRoutes(app);
+  registerE2EVerificationRoutes(app);
 
   // Add Google OAuth2 routes to the existing Express app
   addGoogleOAuthRoutes(app);
@@ -78,10 +103,33 @@ async function startServer() {
   registerFleetRoutes(app);
 
   if (process.env.DISABLE_AUTONOMOUS_LOOP === 'true') {
-    SysLogService.warn('[Server] RalphLoop disabled by DISABLE_AUTONOMOUS_LOOP=true');
+    SysLogService.warn('[Server] RalphLoop/AutonomousLoop disabled by DISABLE_AUTONOMOUS_LOOP=true');
   } else {
+    const { RalphLoopOrchestrator } = await import('./services/RalphLoopOrchestrator');
+    const { AutonomousOrchestrator } = await import('./services/autonomousOrchestrator');
+    const { AskStudioHarvesterService } = await import('./services/AskStudioHarvesterService');
+    
+    const disableAutonomousOrchestrator = process.env.DISABLE_AUTONOMOUS_ORCHESTRATOR === 'true';
+    const disableAskStudioHarvester = process.env.DISABLE_ASKSTUDIO_HARVESTER === 'true';
+
     const ralphLoop = new RalphLoopOrchestrator();
     ralphLoop.start();
+
+    if (disableAutonomousOrchestrator) {
+      SysLogService.warn('[Server] AutonomousOrchestrator disabled by DISABLE_AUTONOMOUS_ORCHESTRATOR=true');
+    } else {
+      const autonomousLoop = new AutonomousOrchestrator();
+      autonomousLoop.start();
+    }
+
+    if (disableAskStudioHarvester) {
+      SysLogService.warn('[Server] AskStudioHarvester disabled by DISABLE_ASKSTUDIO_HARVESTER=true');
+    } else {
+      const harvester = new AskStudioHarvesterService();
+      harvester.start();
+    }
+
+    SysLogService.info('[Server] 🚀 RalphLoop online');
   }
 
   if (process.env.NODE_ENV !== 'production') {
@@ -92,8 +140,10 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
+  verifyStrictRealEnvSeal();
+
   // Listen on the configured port
-  server.listen(config.port, () => {
+  server.listen(config.port, '127.0.0.1', () => {
     SysLogService.info(`[Server] mcn-fleet listening on http://127.0.0.1:${config.port}`);
   });
 }

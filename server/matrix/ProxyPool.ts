@@ -206,6 +206,11 @@ export class ProxyPool {
      * 非 TUN 模式下返回 Clash 本地端口
      */
     public getPlaywrightProxy(profileId: string): { server: string; username?: string; password?: string } | undefined {
+        const disableProxy = String(process.env.PLAYWRIGHT_DISABLE_PROXY || '').trim().toLowerCase();
+        if (disableProxy === '1' || disableProxy === 'true' || disableProxy === 'yes' || disableProxy === 'on') {
+            return undefined;
+        }
+
         // TUN 模式: 不需要任何代理参数, 流量已被系统级代理
         if (this.clashConfig.tunMode) {
             return undefined;

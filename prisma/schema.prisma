@@ -52,3 +52,196 @@ model AssetUsage {
 
   @@map("asset_usage")
 }
+
+model Universe {
+  id          String      @id @default(cuid())
+  name        String
+  description String
+  loreRules   String      // JSON string
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  characters  Character[]
+  events      Event[]
+  timelines   Timeline[]
+  manifests   Manifest[]
+
+  @@map("universes")
+}
+
+model Character {
+  id          String   @id @default(cuid())
+  universeId  String
+  name        String
+  description String
+  traits      String   // JSON string
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  universe    Universe @relation(fields: [universeId], references: [id])
+
+  @@map("characters")
+  @@index([universeId])
+}
+
+model Event {
+  id           String     @id @default(cuid())
+  universeId   String
+  name         String
+  description  String
+  timeline     String
+  status       String
+  traitsImpact String     // JSON string
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  universe     Universe   @relation(fields: [universeId], references: [id])
+  manifests    Manifest[]
+
+  @@map("events")
+  @@index([universeId])
+}
+
+model Timeline {
+  id          String   @id @default(cuid())
+  universeId  String
+  name        String
+  description String
+  status      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  universe    Universe @relation(fields: [universeId], references: [id])
+
+  @@map("timelines")
+  @@index([universeId])
+}
+
+model Manifest {
+  id                     String    @id @default(cuid())
+  channelId              String?
+  title                  String?
+  description            String?
+  pinnedComment          String?
+  videoPath              String?
+  status                 String?
+  scheduledDate          String?
+  scheduledTime          String?
+  commentStatus          String?
+  preferredPlatform      String?
+  youtubeStatus          String?
+  publishedAt            Int?
+  workflowOwner          String?
+  timestamp              Int?
+  videoPrompt            String?
+  localVideoPath         String?
+  youtubeVideoId         String?
+  youtubeUrl             String?
+  scheduledAtUtc         String?
+  processingStatus       String?
+  uploadProgress         Int?      @default(0)
+  ownerCommentStatus     String?
+  pinnedCommentStatus    String?
+  ghostCommentStatus     String?
+  lastError              String?
+  lastUploadError        String?
+  lastCommentError       String?
+  lastCheckedAt          Int?
+  retryCount             Int?      @default(0)
+  sourceGeneId           String?
+  genomeSignature        String?
+  learningStatus         String?
+  learningSampleStatus   String?
+  learningConfidence     Float?
+  learningSampleSize     Int?
+  learningWindow         String?
+  learningDueAt          Int?
+  assetQualityStatus     String?
+  assetQualityJson       String?
+  assetHash              String?
+  errorCategory          String?
+  nextRetryAt            Int?
+  growthComplianceStatus String?
+  growthComplianceNotes  String?
+  experimentId           String?
+  experimentArm          String?
+  tags                   String?
+  playlists              String?
+  alteredContent         String?
+  metadataContractStatus String?
+  metadataRepairJson     String?
+  metadataRepairedAt     Int?
+  updatedAt              Int?
+  leaseUntil             Int?
+  provenance             String?
+  authTimestamp          Int?
+  
+  // Universe-Centric Fields
+  universeId             String?
+  eventId                String?
+  characterIds           String?   // JSON or comma-separated string
+  episodeNumber          Int?
+  canonical              Int?      @default(1)
+
+  universe               Universe? @relation(fields: [universeId], references: [id])
+  event                  Event?    @relation(fields: [eventId], references: [id])
+
+  dflPrediction          DflPrediction?
+  dflActual              DflActual?
+  dflComparison          DflComparison?
+
+  @@map("manifests")
+  @@index([universeId])
+  @@index([eventId])
+}
+
+model DflPrediction {
+  id           String   @id @default(cuid())
+  manifestId   String   @unique
+  theme        String
+  hookType     String
+  predictedViews Int
+  predictedRetention Float
+  predictedCtr Float
+  timestamp    Int
+
+  manifest     Manifest @relation(fields: [manifestId], references: [id], onDelete: Cascade)
+
+  @@map("dfl_predictions")
+}
+
+model DflActual {
+  id           String   @id @default(cuid())
+  manifestId   String   @unique
+  actualViews  Int
+  actualRetention Float
+  actualCtr    Float
+  timestamp    Int
+
+  manifest     Manifest @relation(fields: [manifestId], references: [id], onDelete: Cascade)
+
+  @@map("dfl_actuals")
+}
+
+model DflComparison {
+  id           String   @id @default(cuid())
+  manifestId   String   @unique
+  viewsDelta   Int
+  retentionDelta Float
+  ctrDelta     Float
+  accuracyScore Float
+  timestamp    Int
+
+  manifest     Manifest @relation(fields: [manifestId], references: [id], onDelete: Cascade)
+
+  @@map("dfl_comparisons")
+}
+
+model DflWeight {
+  key        String   @id
+  weight     Float
+  sampleSize Int      @default(0)
+  updatedAt  Int
+
+  @@map("dfl_weights")
+}

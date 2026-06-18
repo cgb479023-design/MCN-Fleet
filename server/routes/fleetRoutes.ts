@@ -28,6 +28,10 @@ const normalizeChannelId = (raw: string): string => {
   return cleaned.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase() || `NODE_${Date.now().toString().slice(-6)}`;
 };
 
+function readBoolEnv(name: string, fallback: string = 'false'): boolean {
+  return ['1', 'true', 'yes'].includes(String(process.env[name] ?? fallback).trim().toLowerCase());
+}
+
 const deriveChannel = (url: string, niche: string): ChannelConfig => {
   let id = `NODE_${Date.now().toString().slice(-6)}`;
   let name = 'Unknown_Node';
@@ -63,6 +67,26 @@ export function registerFleetRoutes(app: Express) {
   const genomeFitness = new GenomeFitnessService();
   const genomeSelector = new GenomeSelectorService();
   const retentionGenome = new RetentionGenomeService();
+
+  // Fleet config endpoint — read-only view of strict-real env flags
+  app.get('/api/fleet/config', (_req, res) => {
+    try {
+      const flags = {
+        E2E_REAL_MODE: readBoolEnv('E2E_REAL_MODE'),
+        E2E_REAL_MODE_DEGRADED: readBoolEnv('E2E_REAL_MODE_DEGRADED'),
+        E2E_ALLOW_SYNTHETIC_VIDEO: readBoolEnv('E2E_ALLOW_SYNTHETIC_VIDEO'),
+        E2E_ALLOW_GHOST_UPLOAD: readBoolEnv('E2E_ALLOW_GHOST_UPLOAD'),
+        E2E_FORCE_PLAN_FALLBACK: readBoolEnv('E2E_FORCE_PLAN_FALLBACK'),
+        E2E_ALLOW_DB_STATUS_FALLBACK: readBoolEnv('E2E_ALLOW_DB_STATUS_FALLBACK'),
+        E2E_SKIP_YT_VERIFY: readBoolEnv('E2E_SKIP_YT_VERIFY'),
+        DISABLE_AUTONOMOUS_LOOP: readBoolEnv('DISABLE_AUTONOMOUS_LOOP'),
+        DEFAULT_VIDEO_PLATFORM: process.env.DEFAULT_VIDEO_PLATFORM || 'geminigen',
+      };
+      res.json({ status: 'success', data: flags });
+    } catch (error: any) {
+      res.status(500).json({ status: 'error', error: error.message });
+    }
+  });
 
   app.get('/api/fleet/status', (_req, res) => {
     try {

@@ -11,7 +11,7 @@ export class GeminiGhostService extends WebGhostEngine {
         super(
             'Gemini',
             process.env.GEMINI_PROFILE_DIR || 'gemini-auth',
-            process.env.GEMINI_PROFILE_SOURCE_DIR || 'askstudio'
+            process.env.GEMINI_PROFILE_SOURCE_DIR || 'profile_GEMINIGEN'
         );
     }
 

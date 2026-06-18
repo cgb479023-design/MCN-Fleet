@@ -80,6 +80,12 @@ function hasFlag(name: string): boolean {
   return process.argv.includes(`--${name}`);
 }
 
+function envFlag(name: string, fallback = false): boolean {
+  const value = String(process.env[name] || '').trim().toLowerCase();
+  if (!value) return fallback;
+  return ['1', 'true', 'yes'].includes(value);
+}
+
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -326,6 +332,35 @@ function parseList(value: unknown): string[] {
   return value.split(',').map(item => item.trim()).filter(Boolean);
 }
 
+async function waitForScheduledPublishWindow(report: Report, rowId: string, scheduledAtUtc: string | null): Promise<void> {
+  if (!scheduledAtUtc) return;
+
+  const scheduledAt = Date.parse(scheduledAtUtc);
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) return;
+
+  const graceMs = Number(process.env.E2E_SCHEDULE_VERIFY_GRACE_MS || 90_000);
+  const maxWaitMs = Number(process.env.E2E_SCHEDULE_VERIFY_MAX_WAIT_MS || 20 * 60_000);
+  const waitMs = scheduledAt + graceMs - Date.now();
+  if (waitMs > maxWaitMs) {
+    throw new Error(`Scheduled publish is too far in the future for E2E verification: ${scheduledAtUtc}`);
+  }
+
+  updateManifest(rowId, {
+    status: 'SCHEDULED',
+    youtubeStatus: 'SCHEDULED',
+    processingStatus: 'SCHEDULED_WAITING_FOR_PUBLIC_VERIFY',
+    lastCheckedAt: Date.now()
+  });
+  pushTransition(report, 'SCHEDULED_WAIT', { scheduledAtUtc, waitMs });
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, waitMs)));
+  updateManifest(rowId, {
+    status: 'PUBLISH_VERIFYING',
+    youtubeStatus: 'VERIFYING',
+    processingStatus: 'PUBLISH_VERIFYING',
+    lastCheckedAt: Date.now()
+  });
+}
+
 async function main(): Promise<void> {
   const row = pickManifest();
   const report: Report = {
@@ -429,7 +464,7 @@ async function main(): Promise<void> {
           playlists: parseList(uploadMetadata.playlists),
           alteredContent: 'YES',
           scheduledAtUtc: uploadMetadata.scheduledAtUtc,
-          strictMetadata: true
+          strictMetadata: envFlag('E2E_STRICT_UPLOAD_METADATA', true)
         }
       );
       youtubeUrl = uploadResult.youtubeUrl;
@@ -438,8 +473,8 @@ async function main(): Promise<void> {
       report.youtubeVideoId = youtubeVideoId;
 
       updateManifest(row.id, {
-        status: 'PUBLISH_VERIFYING',
-        youtubeStatus: 'PROCESSING',
+        status: uploadMetadata.scheduledAtUtc ? 'SCHEDULED' : 'PUBLISH_VERIFYING',
+        youtubeStatus: uploadMetadata.scheduledAtUtc ? 'SCHEDULED' : 'PROCESSING',
         youtubeUrl,
         youtubeVideoId,
         videoPath: youtubeUrl,
@@ -455,6 +490,7 @@ async function main(): Promise<void> {
       pushTransition(report, 'RESUME_PUBLISHED', { youtubeUrl, youtubeVideoId });
     }
 
+    await waitForScheduledPublishWindow(report, row.id, shouldUpload ? uploadMetadata.scheduledAtUtc : null);
     const publicVerification = await verifyPublicVideo(youtubeUrl, uploadMetadata.title);
     report.publicVerification = publicVerification;
     updateManifest(row.id, {

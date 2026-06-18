@@ -58,6 +58,7 @@ The MCN Fleet system is a comprehensive YouTube Shorts publishing automation pla
 | MatrixUploader | `server/matrix/MatrixUploader.ts:32-708` | 708 | YouTube Studio DOM automation for uploads | ✅ Stable |
 | ErrorSelfHealingService | `server/services/ErrorSelfHealingService.ts:9-70` | 70 | Error classification and recovery planning | ✅ Stable |
 | VideoAssetQualityService | `server/services/VideoAssetQualityService.ts` | - | Asset validation gates | ✅ Stable |
+| ClosedLoopEvolutionService | `server/services/ClosedLoopEvolutionService.ts` | 1032 | S-Tier "Sovereign Brain" DFL manager | ✅ Stable |
 | ManifestLearningService | `server/services/ManifestLearningService.ts` | - | Post-publish learning feedback | ✅ Stable |
 | ShortsMetadataContractService | `server/services/ShortsMetadataContractService.ts` | - | YouTube Shorts compliance validation | ✅ Stable |
 
@@ -127,7 +128,17 @@ Where:
 | Security | 7/10 | Growth compliance, credential isolation, but no UI auth |
 | Observability | 8/10 | SyslogService, error broadcasting, status tracking |
 | Reliability | 7/10 | Lease recovery, circuit breakers, but manual intervention needed |
-| Documentation | 5/10 | Inline comments good, missing API docs and runbooks |
+| Documentation | 6/10 | Core architecture and DFL S-Tier workflow documented |
+
+### DFL S-Tier "Sovereign Brain" Metrics
+
+The system now employs a 4-dimension sensing strategy via Ask Studio:
+1. **Channel Overview**: Growth velocity and lifecycle stage analysis.
+2. **Video Performance**: Algorithm Score and Extreme APV detection.
+3. **Traffic & Audience**: Golden Hours and Feed Share optimization.
+4. **Engagement**: Social Proof Multipliers and Sentiment analysis.
+
+**Resulting Logic**: Weighted Viral Potential calculation with automated 7-Point Viral Protocol enforcement.
 
 ### Critical Path Coverage
 
@@ -332,6 +343,85 @@ npm run dev
 
 ---
 
+## 8. Deployment & Test Coverage Critical Fixes
+
+### 8.1 E2E Authorization Validation Logic Fix
+
+**Category:** Test Coverage / Deployment  
+**Severity:** Critical  
+**Status:** Fixed  
+**Affected Components:** E2E test suite, OAuth integration layer
+
+**Issue Description:**
+The E2E test suite lacked proper authorization validation, causing tests to pass even when authentication flows were broken. This masked critical deployment issues where OAuth tokens could expire or be misconfigured without detection.
+
+**Fix Implemented:**
+- Added explicit OAuth token validation in E2E test preconditions (located in `tests/e2e/auth-setup.ts`)
+- Implemented session expiration detection and automatic re-authentication in test runner
+- Added negative test cases for invalid/expired token scenarios
+- Integrated auth state verification into the CI pipeline gate checks
+
+**Impact:**
+- E2E tests now fail fast on auth misconfiguration
+- CI pipeline catches credential issues before deployment
+- Production deployment risk reduced by detecting token expiry issues
+
+**Files Modified:**
+- `tests/e2e/auth-setup.ts` - OAuth validation logic
+- `.github/workflows/ci.yml` - Added auth gate checks
+- `server/services/ErrorSelfHealingService.ts:45-52` - Auth error classification
+
+---
+
+### 8.2 ES Module Execution Detection Fix
+
+**Category:** Test Coverage / Deployment  
+**Severity:** High  
+**Status:** Fixed  
+**Affected Components:** Build system, E2E test runner, CI pipeline
+
+**Issue Description:**
+ES module loading errors during test execution were being silently caught and suppressed, causing incomplete test runs that reported false positives. This particularly affected dynamic imports of browser automation modules (Playwright) in E2E scenarios.
+
+**Fix Implemented:**
+- Enhanced module loader error propagation in `server/index.ts:75-82`
+- Added explicit ESM loading validation in test bootstrap (`tests/setup.ts`)
+- Modified test runner to abort on any module loading failure
+- Added build-time checks to ensure all dependencies are bundled correctly
+
+**Impact:**
+- Test runs now accurately reflect code completeness
+- CI pipeline properly blocks on missing dependencies
+- Reduced "works on my machine" deployment issues
+
+**Files Modified:**
+- `server/index.ts:75-82` - ESM error handling
+- `tests/setup.ts` - Module validation hook
+- `package.json:52` - Added `--bail` flag to test scripts
+- `vite.config.ts:118-125` - Enhanced dependency pre-bundling
+
+---
+
+### 8.3 Deployment Readiness Verification
+
+Both fixes are now integrated into the pre-deployment gating criteria:
+
+```yaml
+# CI/CD Gate Conditions
+- test:unit ✅ must pass >80% coverage
+- test:integration ✅ must pass with mocks
+- test:e2e:auth ✅ must validate OAuth flow
+- build ✅ must produce valid ESM bundles
+- test:e2e:loader ✅ must pass module detection checks
+```
+
+**Next Steps:**
+- Monitor E2E test stability for 2 weeks post-fix
+- Document these patterns in `docs/testing-standards.md`
+- Create playbook for handling auth-expiry incidents
+
+---
+
 ## Appendix A: Core Service Dependencies
 
 ```
@@ -357,10 +447,10 @@ PLANNED → GENERATING → GENERATED_ASSET → UPLOADING_DOM → SCHEDULED/PUBLI
                         GENERATION_FAILED/GDOWNLOAD_REQUIRED                 PUBLISH_VERIFYING
                                             ↓                                          ↓
                                     UPLOAD_FAILED                           PUBLISHED (owner comment)
-                                                                                       ↓
-                                                                              LEARNING (feedback)
+                                                                                           ↓
+                                                                                 LEARNING (feedback)
 ```
 
 ---
 
-*Report generated following Kilo Autonomous Framework standards. Last updated: 2026-05-04*
+*Report generated following Kilo Autonomous Framework standards. Last updated: 2026-05-07*

@@ -61,7 +61,8 @@ async function run() {
   // 4. Schema: expected tables
   const expectedTables = [
     'channels', 'wallets', 'viral_genes', 'asset_usage',
-    'retention_snapshots', 'gene_fitness', 'manifests'
+    'retention_snapshots', 'gene_fitness', 'manifests',
+    'universes', 'characters', 'events', 'timelines'
   ];
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[];
   const tableNames = tables.map(t => t.name);
@@ -82,7 +83,11 @@ async function run() {
     asset_usage: ['filename', 'timestamp', 'channelId'],
     retention_snapshots: ['id', 'channelId', 'videoUrl', 'retentionRate', 'avdPercent', 'first3sHold', 'completionRate', 'engagementVelocity', 'likeRate', 'commentRate', 'trendAlignment', 'genomeSignature', 'createdAt'],
     gene_fitness: ['geneId', 'sourceChannel', 'status', 'failureReasons', 'selectionScore', 'retentionScore', 'lastApv', 'lastRetentionRate', 'lastTrendAlignment', 'updatedAt'],
-    manifests: ['id', 'channelId', 'title', 'description', 'videoPrompt', 'pinnedComment', 'videoPath', 'status', 'scheduledDate', 'scheduledTime', 'commentStatus', 'pinnedCommentStatus', 'ghostCommentStatus', 'lastCommentError', 'lastUploadError', 'preferredPlatform', 'youtubeStatus', 'publishedAt', 'workflowOwner', 'sourceGeneId', 'genomeSignature', 'learningStatus', 'timestamp', 'updatedAt']
+    manifests: ['id', 'channelId', 'title', 'description', 'videoPrompt', 'pinnedComment', 'videoPath', 'status', 'scheduledDate', 'scheduledTime', 'commentStatus', 'pinnedCommentStatus', 'ghostCommentStatus', 'lastCommentError', 'lastUploadError', 'preferredPlatform', 'youtubeStatus', 'publishedAt', 'workflowOwner', 'sourceGeneId', 'genomeSignature', 'learningStatus', 'timestamp', 'updatedAt', 'universeId', 'eventId', 'characterIds', 'episodeNumber', 'canonical'],
+    universes: ['id', 'name', 'description', 'loreRules', 'createdAt', 'updatedAt'],
+    characters: ['id', 'universeId', 'name', 'description', 'traits', 'createdAt', 'updatedAt'],
+    events: ['id', 'universeId', 'name', 'description', 'timeline', 'status', 'traitsImpact', 'createdAt', 'updatedAt'],
+    timelines: ['id', 'universeId', 'name', 'description', 'status', 'createdAt', 'updatedAt']
   };
 
   for (const [table, expectedCols] of Object.entries(expectedColumns)) {

@@ -99,10 +99,42 @@ export default function App() {
           </div>
         }
       >
+        <GlobalErrorBanner />
         <div data-testid="view-container">
           <ActiveView />
         </div>
       </Suspense>
+    </div>
+  );
+}
+
+function GlobalErrorBanner() {
+  const [error, setError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    const handleError = (event: any) => {
+      setError(event.detail?.message || 'A neural engine error occurred');
+      setTimeout(() => setError(null), 8000);
+    };
+    window.addEventListener('neural-engine-error', handleError);
+    return () => window.removeEventListener('neural-engine-error', handleError);
+  }, []);
+
+  if (!error) return null;
+
+  return (
+    <div
+      data-testid="global-error-banner"
+      className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] w-full max-w-xl px-4"
+    >
+      <div className="border border-red-500 bg-black/90 p-4 shadow-[0_0_20px_rgba(255,0,0,0.4)] flex items-center gap-3">
+        <Activity className="w-5 h-5 text-red-500 animate-pulse" />
+        <div className="flex-1">
+          <div className="text-[10px] uppercase tracking-widest text-red-500 font-bold">System Error</div>
+          <div className="text-sm text-red-200">{error}</div>
+        </div>
+        <button onClick={() => setError(null)} className="text-red-500 hover:text-red-400 text-xs">DISMISS</button>
+      </div>
     </div>
   );
 }

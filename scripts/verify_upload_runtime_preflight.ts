@@ -211,8 +211,15 @@ function inspectMetadataState(manifestId?: string): RuntimeCheck {
   };
 }
 
-function inspectUploadBacklog(): RuntimeCheck {
+function inspectUploadBacklog(manifestId?: string): RuntimeCheck {
   const db = DatabaseService.getInstance();
+  const prefix = String(process.env.E2E_ONLY_MANIFEST_PREFIX ?? '').trim();
+  const filter = manifestId ? 'id = ?' : prefix ? 'id LIKE ?' : '';
+  const filterValue = manifestId ? manifestId : prefix ? `${prefix}%` : '';
+  const filterSql = filter ? `WHERE ${filter}` : '';
+  const args = filter ? [filterValue] : [];
+  const now = Date.now();
+
   const row = db.prepare(`
     SELECT
       SUM(CASE WHEN status = 'UPLOADING_DOM' THEN 1 ELSE 0 END) AS uploading,
@@ -220,7 +227,8 @@ function inspectUploadBacklog(): RuntimeCheck {
       SUM(CASE WHEN errorCategory = 'AUTH_REQUIRED' AND status != 'PUBLISHED' THEN 1 ELSE 0 END) AS authRequired,
       SUM(CASE WHEN (assetQualityStatus = 'FAILED' OR errorCategory = 'QUALITY_GATE') AND status != 'PUBLISHED' THEN 1 ELSE 0 END) AS qualityBlocked
     FROM manifests
-  `).get(Date.now()) as { uploading: number | null; retryDue: number | null; authRequired: number | null; qualityBlocked: number | null };
+    ${filterSql}
+  `).get(now, ...args) as { uploading: number | null; retryDue: number | null; authRequired: number | null; qualityBlocked: number | null };
 
   const authRequired = Number(row.authRequired || 0);
   const qualityBlocked = Number(row.qualityBlocked || 0);
@@ -237,6 +245,7 @@ function inspectUploadBacklog(): RuntimeCheck {
       retryDue: Number(row.retryDue || 0),
       authRequired,
       qualityBlocked,
+      filter: filter ? (manifestId ? `id=${manifestId}` : `prefix=${prefix}`) : 'none',
     },
   };
 }
@@ -261,7 +270,7 @@ async function main(): Promise<void> {
     inspectGeneratedAssets(20, manifestId),
     detectDuplicateActiveAssets(),
     inspectMetadataState(manifestId),
-    inspectUploadBacklog(),
+    inspectUploadBacklog(manifestId),
   ];
   const report = summarizeReport(checks);
   const reportPath = path.join(ARTIFACT_DIR, `upload_runtime_preflight_${stamp()}.json`);

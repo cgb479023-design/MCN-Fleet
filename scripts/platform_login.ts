@@ -48,6 +48,13 @@ const PLATFORMS: Record<PlatformKey, PlatformConfig> = {
         loginUrl: 'https://xyq.jianying.com/home?tab_name=home',
         readyPattern: /Seedance|Agent|history|workspace|asset|generate|create|video/i,
         loginPattern: /login|signin|passport|sso|captcha|verify|ServiceLogin/i
+    },
+    askstudio: {
+        name: 'AskStudio',
+        profileDir: path.join(process.cwd(), '.playwright-fleet', 'profile_AskStudio'),
+        loginUrl: 'https://studio.youtube.com/',
+        readyPattern: /Channel dashboard|Analytics|Content|Ask Studio|How can I help/i,
+        loginPattern: /accounts\.google\.com|sign in|log in|choose an account|iniciar sesi|inicia sesi|selecciona una cuenta|sesi.n cerrada/i
     }
 };
 

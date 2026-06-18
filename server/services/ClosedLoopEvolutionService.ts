@@ -7,6 +7,7 @@ import { GenomeFitnessService } from './GenomeFitnessService';
 import { GenomeSelectorService, RankedGene } from './GenomeSelectorService';
 import { RetentionGenome, RetentionGenomeService } from './RetentionGenomeService';
 import { ShortsMetadataContractService } from './ShortsMetadataContractService';
+import { SovereignProofService } from './SovereignProofService';
 import { SysLogService } from './sysLogService';
 import { ViralProtocolSpec, ViralProtocolValidator } from './ViralProtocolValidator';
 import { ViralGeneticService } from './viralGeneticService';
@@ -14,11 +15,10 @@ import { ViralGeneticService } from './viralGeneticService';
 export type SenseMetricKey =
   | 'yppSprint'
   | 'channelOverview'
-  | 'firstHourVelocity'
-  | 'audienceRetention'
-  | 'rewatchRatio'
-  | 'trafficSources'
-  | 'commentThemes';
+  | 'videoPerformance'
+  | 'trafficAudience'
+  | 'engagementComments'
+  | 'superPlan';
 
 export type SignalLevel = 'LOW' | 'NORMAL' | 'HIGH' | 'EXTREME';
 
@@ -50,6 +50,9 @@ export interface DecisionSignal {
   recommendedCadenceMinutes: number;
   burstUntil: string | null;
   burstExitVphBaselineRatio: number;
+  lifecycleStage: 'SEEDING' | 'VIRAL' | 'UNKNOWN';
+  goldenHoursUTC: string | null;
+  reachEfficiency: number | null;
   reason: string;
 }
 
@@ -90,6 +93,8 @@ export interface RunClosedLoopOptions {
 export class ClosedLoopEvolutionService {
   private static readonly baseTags = ['Karen vs AI', 'instant karma', 'cctv footage', 'AI fails', 'funny shorts', 'justice'];
   private static readonly defaultPlaylists = ['Karen vs AI Shorts', 'Instant Karma Fails'];
+  private static readonly sensePromptTimeoutMs = ClosedLoopEvolutionService.envTimeout('CLOSED_LOOP_SENSE_TIMEOUT_MS', 20_000);
+  private static readonly planPromptTimeoutMs = ClosedLoopEvolutionService.envTimeout('CLOSED_LOOP_PLAN_TIMEOUT_MS', 30_000);
   private static readonly thresholds = {
     apvExtreme: 0.7,
     vphExtremeBaselineRatio: 2.0,
@@ -102,48 +107,82 @@ export class ClosedLoopEvolutionService {
     burstExitVphBaselineRatio: 1.5
   };
 
+  private static envTimeout(name: string, fallbackMs: number): number {
+    const value = Number(process.env[name]);
+    return Number.isFinite(value) && value > 0 ? value : fallbackMs;
+  }
+
   public static readonly senseMetrics: SenseMetricSpec[] = [
     {
-      key: 'yppSprint',
-      label: 'YPP Sprint',
-      priority: 1,
-      askStudioPrompt: 'Return JSON only. For the latest Shorts sprint, extract: yppSprintScore, monetizationReadiness, policyRisk, uploadConsistency, and one concise bottleneck.'
-    },
-    {
       key: 'channelOverview',
-      label: 'Channel Overview',
+      label: 'Channel Overview & Growth Velocity',
+      priority: 1,
+      askStudioPrompt: `Return JSON ONLY. Analyze "Growth Velocity" (Views, Subs, AVD). Diagnose stage: "SEEDING" or "VIRAL". 
+Required JSON: {"views": number, "subscribersDelta": number, "avdSeconds": number, "lifecycleStage": "SEEDING"|"VIRAL"}`
+    },
+    {
+      key: 'videoPerformance',
+      label: 'Video Performance & Viral Signals',
       priority: 2,
-      askStudioPrompt: 'Return JSON only. Summarize channel overview for the last 28 days: views, watchTimeHours, subscribersDelta, returningViewers, and topFormat.'
+      askStudioPrompt: `Return JSON ONLY. Extract "Algorithm Score" for recent videos. Identify "Viral Signals" (APV > 100%).
+Required JSON: {"algorithmScore": number, "viralSignals": string[], "hasExtremeApv": boolean, "apv": number}`
     },
     {
-      key: 'firstHourVelocity',
-      label: 'First Hour Velocity',
+      key: 'trafficAudience',
+      label: 'Traffic & Golden Hours',
       priority: 3,
-      askStudioPrompt: 'Return JSON only. For recent Shorts, extract firstHourVelocity, firstHourViewsMedian, firstHourViewsBest, and velocityTrend.'
+      askStudioPrompt: `Return JSON ONLY. Identify "Golden Hours" (UTC). Verify if Shorts Feed > 90%.
+Required JSON: {"goldenHoursUTC": "HH:MM", "shortsFeedShare": number, "firstHourVelocity": number}`
     },
     {
-      key: 'audienceRetention',
-      label: 'Audience Retention',
+      key: 'engagementComments',
+      label: 'Engagement & Social Proof',
       priority: 4,
-      askStudioPrompt: 'Return JSON only. Extract averageViewPercentage, first3sHold, completionRate, and biggestRetentionDrop from recent Shorts.'
+      askStudioPrompt: `Return JSON ONLY. Analyze "Social Proof Multipliers" (Like Rate, Sentiment) and Audience Demand.
+Required JSON: {"socialProofMultiplier": number, "likeRate": number, "audienceDemand": string, "sentiment": "POSITIVE"|"NEUTRAL"|"NEGATIVE"}`
     },
     {
-      key: 'rewatchRatio',
-      label: 'Rewatch Ratio',
+      key: 'yppSprint',
+      label: 'YPP Sprint Alignment',
       priority: 5,
-      askStudioPrompt: 'Return JSON only. Estimate rewatchRatio, loopsPerViewer, replayMoments, and whether replay behavior is rising.'
+      askStudioPrompt: `Return JSON ONLY. Provide a quick Shorts-algorithm alignment score based on recent performance and explain the top constraint.
+Required JSON: {"yppSprintScore": number, "monetizationReadiness": number, "constraint": string}`
     },
     {
-      key: 'trafficSources',
-      label: 'Traffic Sources',
+      key: 'superPlan',
+      label: 'Sovereign Super Plan',
       priority: 6,
-      askStudioPrompt: 'Return JSON only. Extract ShortsFeedShare, browseShare, searchShare, externalShare, and the strongest traffic source.'
-    },
-    {
-      key: 'commentThemes',
-      label: 'Comment Themes',
-      priority: 7,
-      askStudioPrompt: 'Return JSON only. Summarize comment themes: topObjection, topEmotion, repeatedQuestion, and one safe owner reply angle.'
+      askStudioPrompt: `Return JSON ONLY. Role: YouTube Growth Lead. Objective: Based on the full analytics of this channel, generate a 24/7 autonomous video publication plan for the next 24 hours that strictly follows the "7-Point Viral Protocol". 
+
+# 7-Point Viral Protocol (MANDATORY):
+1. Hook < 0.8s.
+2. Pattern interrupt @ 1.2s.
+3. Max shot duration < 2.5s.
+4. Payoff between 4.5s - 7.5s.
+5. Perfect seamless loop closure (Match exit/entry frames).
+6. Aesthetic: CCTV footage/Security camera/Grainy industrial style.
+7. Conflict: Human vs Machine / Technical Failure.
+
+# Required JSON Output:
+{
+  "title": "Viral title < 80 chars",
+  "description": "Engaging description with hashtags",
+  "pinnedComment": "Question to trigger comments/rewatches",
+  "videoPrompt": "Detailed visual prompt for AI video generation",
+  "viralProtocol": {
+    "hook": "string",
+    "patternInterrupt": "string",
+    "maxShotDuration": "string",
+    "payoffStart": "string",
+    "payoffEnd": "string",
+    "seamlessLoop": "string"
+  },
+  "tags": ["string"],
+  "playlists": ["Karen vs AI Shorts", "Instant Karma Fails"],
+  "alteredContent": "YES",
+  "scheduledDate": "YYYY-MM-DD",
+  "scheduledTime": "HH:MM"
+}`
     }
   ];
 
@@ -199,6 +238,8 @@ export class ClosedLoopEvolutionService {
         summaryJson: JSON.stringify({ signal, task, feedback, manifestId })
       });
 
+      await this.performPingPongVerification(runId, channelId, snapshots, task);
+
       return { runId, signal, task, feedback, manifestId, snapshots };
     } catch (error: any) {
       this.updateRun(runId, {
@@ -230,6 +271,11 @@ export class ClosedLoopEvolutionService {
     };
   }
 
+  public alertSenseSignals(snapshots: NormalizedSenseSnapshot[]): void {
+    const signal = this.evaluateDecisionSignals(snapshots);
+    SysLogService.info(`[ClosedLoopEvolution] Signal Analyzed: ${signal.signalLevel} | Potential: ${signal.viralPotential} | Reason: ${signal.reason}`);
+  }
+
   public evaluateDecisionSignals(snapshots: NormalizedSenseSnapshot[]): DecisionSignal {
     const merged = snapshots.reduce<Record<string, number | string | boolean>>((acc, snapshot) => {
       Object.assign(acc, snapshot.values);
@@ -239,27 +285,33 @@ export class ClosedLoopEvolutionService {
       return acc;
     }, {});
 
-    const firstHourVelocity = this.asNumber(merged.firstHourVelocity ?? merged.firstHourViewsMedian ?? merged.yppSprint, 0);
-    const firstHourVelocityBaseline = this.asNumber(merged.firstHourVelocityBaseline ?? merged.vphBaseline ?? merged.firstHourViewsBaseline, 0);
-    const explicitVphBaselineRatio = this.asNumber(merged.vphBaselineRatio ?? merged.velocityBaselineRatio ?? merged.vphRatio ?? merged.velocityRatio, 0);
+    // [Step 2: Decide] Calculate S-Tier Metrics
+    const firstHourVelocity = this.asNumber(merged.firstHourVelocity ?? merged.firstHourViewsMedian ?? merged.views, 0);
+    const firstHourVelocityBaseline = this.asNumber(merged.firstHourVelocityBaseline ?? merged.vphBaseline ?? 0, 0);
+    const explicitVphBaselineRatio = this.asNumber(merged.vphBaselineRatio ?? merged.velocityRatio, 0);
     const vphBaselineRatio = firstHourVelocityBaseline > 0
       ? firstHourVelocity / firstHourVelocityBaseline
-      : explicitVphBaselineRatio;
-    const averageViewPercentage = this.asNumber(merged.averageViewPercentage ?? merged.audienceRetention, 45);
+      : explicitVphBaselineRatio || 1.0;
+
+    const averageViewPercentage = this.asNumber(merged.averageViewPercentage ?? merged.apv ?? 45, 45);
     const apv = this.asNumber(merged.apv, averageViewPercentage / 100);
     const rewatchRatio = this.asNumber(merged.rewatchRatio ?? merged.loopsPerViewer, 0.1);
-    const shortsFeedShare = this.normalizeRatio(this.asNumber(merged.ShortsFeedShare ?? merged.shortsFeedShare ?? merged.shortsFeed, 0));
-    const first3sHold = this.asNumber(merged.first3sHold, 50) / 100;
+    const shortsFeedShare = this.normalizeRatio(this.asNumber(merged.ShortsFeedShare ?? merged.shortsFeedShare, 0));
+    
+    // Algorithm Score synthesis
+    const algorithmScore = this.asNumber(merged.algorithmScore, (apv * 0.6) + (rewatchRatio * 0.4));
+    const socialProofMultiplier = this.asNumber(merged.socialProofMultiplier, 1.0);
+    
+    // Viral Potential: S-Tier Weighted Formula
     const velocityScore = Math.min(1, firstHourVelocity / 1000);
-    const retentionScore = Math.min(1, Math.max(0, averageViewPercentage / 100));
-    const rewatchScore = Math.min(1, Math.max(0, rewatchRatio));
-    const feedScore = Math.min(1, Math.max(0, shortsFeedShare));
-    const viralPotential = this.round((apv * 0.3) + (velocityScore * 0.2) + (rewatchScore * 0.2) + (first3sHold * 0.15) + (feedScore * 0.15));
+    const viralPotential = this.round((algorithmScore * 0.4) + (velocityScore * 0.3) + (shortsFeedShare * 0.2) + (socialProofMultiplier * 0.1));
+
     const extremeTriggered =
       apv > ClosedLoopEvolutionService.thresholds.apvExtreme
       || vphBaselineRatio > ClosedLoopEvolutionService.thresholds.vphExtremeBaselineRatio
       || shortsFeedShare > ClosedLoopEvolutionService.thresholds.shortsFeedExtreme
-      || rewatchRatio > ClosedLoopEvolutionService.thresholds.rewatchExtreme;
+      || rewatchRatio > ClosedLoopEvolutionService.thresholds.rewatchExtreme
+      || !!merged.hasExtremeApv;
 
     const signalLevel: SignalLevel =
       extremeTriggered || viralPotential >= 0.82
@@ -277,6 +329,8 @@ export class ClosedLoopEvolutionService {
         : ClosedLoopEvolutionService.thresholds.normalCadenceMinutes;
     const burstMode = signalLevel === 'EXTREME';
 
+    const lifecycleStage = String(merged.lifecycleStage || 'UNKNOWN').toUpperCase();
+
     return {
       signalLevel,
       burstMode,
@@ -291,7 +345,10 @@ export class ClosedLoopEvolutionService {
         ? new Date(Date.now() + ClosedLoopEvolutionService.thresholds.burstDurationHours * 60 * 60 * 1000).toISOString()
         : null,
       burstExitVphBaselineRatio: ClosedLoopEvolutionService.thresholds.burstExitVphBaselineRatio,
-      reason: `signal=${signalLevel}; apv=${this.round(apv)}; velocity=${this.round(firstHourVelocity)}; vphBaseline=${this.round(vphBaselineRatio)}; shortsFeed=${this.round(shortsFeedShare)}; rewatch=${this.round(rewatchRatio)}`
+      lifecycleStage: lifecycleStage === 'VIRAL' ? 'VIRAL' : 'SEEDING',
+      goldenHoursUTC: typeof merged.goldenHoursUTC === 'string' ? merged.goldenHoursUTC : null,
+      reachEfficiency: this.asNumber(merged.reachEfficiency ?? merged.algorithmScore, null),
+      reason: `signal=${signalLevel}; stage=${lifecycleStage}; potential=${viralPotential}; apv=${this.round(apv)}; velocity=${this.round(firstHourVelocity)}; shortsFeed=${this.round(shortsFeedShare)}`
     };
   }
 
@@ -334,12 +391,21 @@ export class ClosedLoopEvolutionService {
     const queue = this.getSenseQueue();
     const snapshots: NormalizedSenseSnapshot[] = [];
     const agent = options.collectSense === false ? null : new AskStudioAgent();
+    let senseProviderUnavailable = false;
 
     try {
       for (const metric of queue) {
-        const rawResponse = options.senseResponses?.[metric.key]
-          ?? (agent ? await agent.executePrompt(metric.askStudioPrompt) : '');
-        if (AIProviderFactory.isControlledFallbackResponse(rawResponse) && process.env.ALLOW_AI_PROVIDER_FALLBACK_RESPONSE !== 'true') {
+        let rawResponse = options.senseResponses?.[metric.key];
+        if (!rawResponse) {
+          if (agent && !senseProviderUnavailable) {
+            const result = await this.resolveSenseResponse(agent, metric);
+            rawResponse = result.rawResponse;
+            senseProviderUnavailable = result.providerFailed;
+          } else {
+            rawResponse = this.buildSenseFallback(metric, senseProviderUnavailable ? 'sense provider unavailable' : 'sense collection disabled');
+          }
+        }
+        if (AIProviderFactory.isControlledFallbackResponse(rawResponse) && !this.allowProviderFallbackResponse()) {
           throw new Error(`Sense metric ${metric.key} returned a controlled Ask Studio fallback response.`);
         }
         const snapshot = this.normalizeAskStudioResponse(metric.key, rawResponse);
@@ -359,8 +425,142 @@ export class ClosedLoopEvolutionService {
     feedback: EvolutionFeedbackContext,
     sequence?: Array<'Arena' | 'Gemini' | 'AskStudio'>
   ): Promise<string> {
+    // [V10.1 Optimization] Sovereign Single-Brain Architecture
+    // If Ask Studio already provided a superPlan, use it directly.
+    const superSnapshot = snapshots.find(s => s.metricKey === 'superPlan');
+    if (superSnapshot && !superSnapshot.cleanText.includes('provider failed')) {
+      SysLogService.info('[ClosedLoopEvolution] Using Sovereign Super Plan directly from Ask Studio.');
+      return superSnapshot.cleanText;
+    }
+
     const prompt = this.buildPlanPrompt(signal, snapshots, preferredPlatform, feedback);
-    return AIProviderFactory.executeWithFailover(prompt, sequence);
+    try {
+      const response = await this.withTimeout(
+        AIProviderFactory.executeWithFailover(prompt, sequence),
+        ClosedLoopEvolutionService.planPromptTimeoutMs,
+        'Plan generation provider timeout'
+      );
+      if (AIProviderFactory.isControlledFallbackResponse(response) && !this.allowProviderFallbackResponse()) {
+        throw new Error('Plan generation provider returned a controlled fallback response.');
+      }
+      return response;
+    } catch (error: any) {
+      if (!this.allowProviderFallbackResponse()) throw error;
+      SysLogService.warn('[ClosedLoopEvolution] Provider plan generation failed; using deterministic local plan.', { error: error.message });
+      await AIProviderFactory.cleanupAll().catch(() => undefined);
+      return JSON.stringify(this.buildDeterministicPlan(signal, preferredPlatform, feedback));
+    }
+  }
+
+  private async performPingPongVerification(runId: string, channelId: string, snapshots: NormalizedSenseSnapshot[], task: EvolutionTask): Promise<void> {
+    SysLogService.info(`[ClosedLoopEvolution][${channelId}] Initiating Ping-Pong verification for run ${runId}...`);
+    
+    const superPlan = snapshots.find(s => s.metricKey === 'superPlan');
+    if (!superPlan || superPlan.status !== 'COLLECTED') {
+      SysLogService.warn(`[ClosedLoopEvolution][${channelId}] Ping-Pong skipped: superPlan not collected.`);
+      return;
+    }
+
+    // Ping: Low-level DOM check for First Hour Velocity
+    const trafficMetric = snapshots.find(s => s.metricKey === 'trafficAudience');
+    const domesticVelocity = this.asNumber(trafficMetric?.values.firstHourVelocity, 0);
+    const sovereignVelocity = this.asNumber(superPlan.values.firstHourVelocity ?? superPlan.values.velocity, 0);
+
+    // Pong: Compare and reconcile
+    if (sovereignVelocity > 0 && domesticVelocity > 0) {
+      const variance = Math.abs(sovereignVelocity - domesticVelocity) / Math.max(sovereignVelocity, domesticVelocity);
+      if (variance > 0.5) {
+        SysLogService.warn(`[ClosedLoopEvolution][${channelId}] Ping-Pong Anomaly: Velocity variance ${Math.round(variance * 100)}% (Sovereign: ${sovereignVelocity}, Domestic: ${domesticVelocity})`);
+        // If variance is extreme, we could mutate the task here, but for now we just log it as a risk signal.
+      } else {
+        SysLogService.info(`[ClosedLoopEvolution][${channelId}] Ping-Pong Verified: Velocity alignment within ${Math.round(variance * 100)}%.`);
+      }
+    }
+  }
+
+  private async resolveSenseResponse(agent: AskStudioAgent, metric: SenseMetricSpec): Promise<{ rawResponse: string; providerFailed: boolean }> {
+    try {
+      const rawResponse = await this.withTimeout(
+        agent.executePrompt(metric.askStudioPrompt),
+        ClosedLoopEvolutionService.sensePromptTimeoutMs,
+        `Sense metric ${metric.key} provider timeout`
+      );
+      return { rawResponse, providerFailed: false };
+    } catch (error: any) {
+      if (!this.allowProviderFallbackResponse()) throw error;
+      SysLogService.warn(`[ClosedLoopEvolution] Sense metric ${metric.key} failed; using placeholder signal.`, { error: error.message });
+      await agent.cleanup().catch(() => undefined);
+      return { rawResponse: this.buildSenseFallback(metric, error.message), providerFailed: true };
+    }
+  }
+
+  private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+    let timer: NodeJS.Timeout | null = null;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<T>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+        })
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  private allowProviderFallbackResponse(): boolean {
+    return process.env.ALLOW_AI_PROVIDER_FALLBACK_RESPONSE === 'true';
+  }
+
+  private buildSenseFallback(metric: SenseMetricSpec, reason: string): string {
+    if (metric.key === 'superPlan') {
+      return JSON.stringify({ error: `Sovereign plan generation failed: ${reason}` });
+    }
+    const payloadByMetric: Record<string, Record<string, number | string | boolean>> = {
+      channelOverview: { views: 0, subscribersDelta: 0, avdSeconds: 0, lifecycleStage: 'SEEDING' },
+      videoPerformance: { algorithmScore: 0.5, viralSignals: [], hasExtremeApv: false, apv: 0.5 },
+      trafficAudience: { goldenHoursUTC: '00:00', shortsFeedShare: 0.5, firstHourVelocity: 0 },
+      engagementComments: { socialProofMultiplier: 1.0, likeRate: 0.05, audienceDemand: 'none', sentiment: 'NEUTRAL' }
+    };
+    return JSON.stringify(payloadByMetric[metric.key] || { error: reason });
+  }
+
+  private buildDeterministicPlan(
+    signal: DecisionSignal,
+    preferredPlatform: string,
+    feedback: EvolutionFeedbackContext
+  ): Record<string, unknown> {
+    const selectedKeywords = feedback.selectedGene?.keywords?.slice(0, 3).join(', ') || 'AI, checkout, karma';
+    return {
+      title: 'Wait! The AI checkout caught it instantly',
+      description: `Signal ${signal.signalLevel}: ${signal.reason}. Focus keywords: ${selectedKeywords}.`,
+      pinnedComment: 'Wait! Did the ending loop catch you?',
+      preferredPlatform,
+      videoPrompt: [
+        'CCTV footage, photorealistic grainy low-fi vertical recording.',
+        'A generic adult shopper rudely taps an unbranded self-checkout machine at 0.0s.',
+        'At 1.2s the screen flashes red with a harmless warning beep.',
+        'Between 4.5s and 7.5s, the machine sprays harmless foam onto the shopper jacket as slapstick instant karma.',
+        'No logos, no brands, no injuries, no copyrighted characters.',
+        'The final frame matches the opening frame for a seamless loop.'
+      ].join(' '),
+      viralProtocol: {
+        hookWindowSeconds: 0.8,
+        patternInterruptSecond: 1.2,
+        maxShotDurationSeconds: 2.5,
+        payoffStartSecond: 4.5,
+        payoffEndSecond: 7.5,
+        totalDurationSeconds: 8.9,
+        loopClosure: true,
+        requiredAesthetic: 'CCTV footage',
+        conflictType: 'Human vs Smart Device'
+      },
+      tags: ['Karen vs AI', 'instant karma', 'cctv footage', 'AI fails', 'funny shorts', 'justice'],
+      playlists: ['Karen vs AI Shorts', 'Instant Karma Fails'],
+      alteredContent: 'YES',
+      scheduledDate: null,
+      scheduledTime: null
+    };
   }
 
   private buildPlanPrompt(
@@ -563,6 +763,14 @@ Required JSON shape:
       scheduledTime: task.scheduledTime,
       scheduledAtUtc
     });
+
+    const proof = SovereignProofService.generateProof({
+      id: manifestId,
+      channelId,
+      title: task.title,
+      scheduledAtUtc
+    });
+
     this.db.prepare(`
       INSERT INTO manifests (
         id, channelId, title, description, pinnedComment, status,
@@ -573,8 +781,9 @@ Required JSON shape:
         growthComplianceStatus, growthComplianceNotes, experimentId, experimentArm,
         tags, playlists, alteredContent,
         metadataContractStatus, metadataRepairJson, metadataRepairedAt,
-        lastError, lastUploadError, lastCommentError, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?)
+        lastError, lastUploadError, lastCommentError, updatedAt,
+        provenance, authTimestamp
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?)
     `).run(
       manifestId,
       channelId,
@@ -609,7 +818,9 @@ Required JSON shape:
       metadataValidation.passed ? 'PASSED' : 'FAILED',
       JSON.stringify({ validation: metadataValidation }),
       null,
-      Date.now()
+      Date.now(),
+      proof.provenance,
+      proof.authTimestamp
     );
     return manifestId;
   }
@@ -663,11 +874,14 @@ Required JSON shape:
     }
 
     const patterns: Array<[string, RegExp]> = [
+      ['algorithmScore', /(?:algorithm\s*score|score)[^0-9]*(\d+(?:\.\d+)?)/i],
       ['firstHourVelocity', /first\s*hour\s*(?:velocity|views)?[^0-9]*(\d+(?:\.\d+)?)/i],
       ['averageViewPercentage', /(?:average\s*view|apv|viewed)[^0-9]*(\d+(?:\.\d+)?)\s*%/i],
       ['rewatchRatio', /(?:rewatch|replay|loop)[^0-9]*(\d+(?:\.\d+)?)/i],
       ['vphBaselineRatio', /(?:vph|velocity)[^0-9]*(\d+(?:\.\d+)?)\s*(?:x|times)/i],
-      ['ShortsFeedShare', /(?:shorts\s*feed|feed\s*share)[^0-9]*(\d+(?:\.\d+)?)\s*%/i],
+      ['shortsFeedShare', /(?:shorts\s*feed|feed\s*share)[^0-9]*(\d+(?:\.\d+)?)\s*%/i],
+      ['socialProofMultiplier', /social\s*proof[^0-9]*(\d+(?:\.\d+)?)/i],
+      ['likeRate', /like\s*rate[^0-9]*(\d+(?:\.\d+)?)\s*%/i],
       ['completionRate', /completion[^0-9]*(\d+(?:\.\d+)?)\s*%/i],
       ['first3sHold', /(?:first\s*3s|3\s*second|hook)[^0-9]*(\d+(?:\.\d+)?)\s*%/i],
       ['views', /views?[^0-9]*(\d+(?:\.\d+)?)/i],
@@ -683,15 +897,15 @@ Required JSON shape:
 
   private pickPrimaryValue(metricKey: SenseMetricKey, values: Record<string, number | string | boolean>): number | null {
     const candidates: Record<SenseMetricKey, string[]> = {
+      channelOverview: ['views', 'subscribersDelta', 'avdSeconds'],
+      videoPerformance: ['algorithmScore', 'apv'],
+      trafficAudience: ['shortsFeedShare', 'firstHourVelocity'],
+      engagementComments: ['socialProofMultiplier', 'likeRate'],
       yppSprint: ['yppSprintScore', 'monetizationReadiness'],
-      channelOverview: ['views', 'watchTimeHours', 'subscribersDelta'],
-      firstHourVelocity: ['firstHourVelocity', 'firstHourViewsMedian'],
-      audienceRetention: ['averageViewPercentage', 'completionRate', 'first3sHold'],
-      rewatchRatio: ['rewatchRatio', 'loopsPerViewer'],
-      trafficSources: ['ShortsFeedShare', 'shortsFeedShare', 'browseShare'],
-      commentThemes: ['comments']
+      superPlan: []
     };
 
+    if (!candidates[metricKey]) return null;
     for (const key of candidates[metricKey]) {
       const value = values[key];
       if (typeof value === 'number' && Number.isFinite(value)) return value;

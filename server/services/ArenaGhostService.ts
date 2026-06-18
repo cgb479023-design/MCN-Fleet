@@ -6,7 +6,11 @@ import { SysLogService } from './sysLogService';
  */
 export class ArenaGhostService extends WebGhostEngine {
     constructor() {
-        super('Arena');
+        super(
+            'Arena',
+            process.env.ARENA_PROFILE_DIR || 'arena',
+            process.env.ARENA_PROFILE_SOURCE_DIR || 'profile_KAREN_AI'
+        );
     }
 
     protected async interact(prompt: string): Promise<string> {

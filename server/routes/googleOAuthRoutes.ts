@@ -6,7 +6,11 @@ export function addGoogleOAuthRoutes(app: express.Application) {
   // Read Google OAuth credentials from environment variables
   const client_id = process.env.GOOGLE_CLIENT_ID;
   const client_secret = process.env.GOOGLE_CLIENT_SECRET;
-  if (!client_id || !client_secret) throw new Error('Google OAuth credentials missing');
+  // Skip Google OAuth setup in test/e2e environments if credentials are missing
+  if (!client_id || !client_secret) {
+    console.log('[INFO] Google OAuth credentials not configured, skipping OAuth routes');
+    return;
+  }
   const redirect_uris = (process.env.GOOGLE_REDIRECT_URIS || 'http://localhost:3000/auth/google/callback').split(',');
   const redirect_uri = redirect_uris[0];
 

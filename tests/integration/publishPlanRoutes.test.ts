@@ -89,7 +89,15 @@ describe('Publish plan routes', () => {
         metadataContractStatus TEXT,
         metadataRepairJson TEXT,
         metadataRepairedAt INTEGER,
-        updatedAt INTEGER
+        updatedAt INTEGER,
+        leaseUntil INTEGER,
+        provenance TEXT,
+        authTimestamp INTEGER,
+        universeId TEXT,
+        eventId TEXT,
+        characterIds TEXT,
+        episodeNumber INTEGER,
+        canonical INTEGER DEFAULT 1
       );
 
       CREATE TABLE IF NOT EXISTS gene_fitness (

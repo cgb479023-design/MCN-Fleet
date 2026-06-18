@@ -290,10 +290,10 @@ async function main(): Promise<void> {
       collectSense: args.collectSense,
       createManifest: true,
       senseResponses: args.collectSense ? undefined : {
-        firstHourVelocity: '{"firstHourVelocity": 1450}',
-        audienceRetention: '{"averageViewPercentage": 86, "first3sHold": 92, "completionRate": 74}',
-        rewatchRatio: '{"rewatchRatio": 0.78}',
-        commentThemes: '{"topEmotion":"surprise","repeatedQuestion":"how did it detect this?"}'
+        channelOverview: '{"views": 25000, "subscribersDelta": 45, "avdSeconds": 52, "lifecycleStage": "VIRAL"}',
+        videoPerformance: '{"algorithmScore": 0.92, "viralSignals": ["Extreme APV", "High Loop Rate"], "hasExtremeApv": true, "apv": 0.88}',
+        trafficAudience: '{"goldenHoursUTC": "18:00", "shortsFeedShare": 89, "firstHourVelocity": 1450}',
+        engagementComments: '{"socialProofMultiplier": 1.4, "likeRate": 8.5, "audienceDemand": "high", "sentiment": "POSITIVE"}'
       },
       rawPlan: args.realDecide ? undefined : JSON.stringify({
         title: 'Wait! The machine answered instantly',
